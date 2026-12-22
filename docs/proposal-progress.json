@@ -2,7 +2,7 @@
   "updated": "2026-12-22",
   "timezone": "Asia/Karachi",
   "baselineCommit": "5713925",
-  "productionStatus": "Migrations 019–044 were verified in Supabase. Supabase Cron runs operations and review dispatch. The hosted synthetic review passed with embeddings and all seven roles. Advisory pilot enrollment runs through 2026-12-29 12:06:30 UTC, with a limit of five eligible orders and one per hour. Restaurant sample outcomes are pending.",
+  "productionStatus": "Migrations 019–045 were verified in Supabase. Supabase Cron runs operations and review dispatch. The hosted synthetic review passed with embeddings and all seven roles. Advisory pilot enrollment runs through 2026-12-29 12:06:30 UTC, with a limit of five eligible orders and one per hour. Restaurant sample outcomes are pending.",
   "statusMeaning": {
     "planned": "Full acceptance not verified; reuse existing working features where present.",
     "partial_local": "Some foundation evidence exists; full proposal acceptance is still open.",
@@ -59,12 +59,12 @@
         "supabase/migrations/039_prepared_order_waste.sql",
         "supabase/migrations/040_recipe_options.sql",
         "supabase/migrations/041_inventory_costs.sql",
+        "supabase/migrations/046_recipe_serving_costs.sql",
         "components/inventory/InventoryWorkspace.tsx",
         "tests/inventory-phase-two.test.mjs"
       ],
       "openGates": [
-        "Yield and preparation-loss assumptions for costing and costing of sizes and extras",
-        "Authenticated browser verification of option recipes, costing and prepared cancellations"
+        "Authenticated browser verification of option recipes, serving estimates and prepared cancellations"
       ]
     },
     {
@@ -204,7 +204,7 @@
       "productionVerified": false,
       "owner": "Codex implementation",
       "evidence": [".github/workflows/verify-rms.yml", "tests/operations.test.mjs", "scripts/smoke-performance.mjs"],
-      "openGates": ["Hosted staging and realistic concurrent load", "Authenticated browser and desktop acceptance, restoration and managed worker"]
+      "openGates": ["Hosted staging, managed backup recovery and realistic concurrent load", "Authenticated browser and desktop workflows (native Windows build and production sign-in screen passed)"]
     },
     {
       "id": "16",
