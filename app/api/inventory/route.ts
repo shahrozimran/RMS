@@ -41,7 +41,14 @@ export async function GET(request?: Request) {
   try {
     const actor = await inventoryAdmin()
     const db = await createAdminClient()
-    const product = request ? new URL(request.url).searchParams.get('recipeOptions') : null
+    const params = request ? new URL(request.url).searchParams : null
+    if (params?.get('view') === 'costs') {
+      const result = await db.rpc('inventory_costs', { p_actor: actor.id })
+      if (result.error?.code === 'PGRST202') throw new ApiError('Ingredient costs are waiting for database setup.', 503)
+      if (result.error) throw result.error
+      return NextResponse.json({ data: result.data })
+    }
+    const product = params?.get('recipeOptions') ?? null
     if (product !== null) {
       if (!z.uuid().safeParse(product).success) throw new ApiError('Choose a valid menu item.')
       const options = await db.rpc('recipe_options_workspace', { p_actor: actor.id, p_product: product })

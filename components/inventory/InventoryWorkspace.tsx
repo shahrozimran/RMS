@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { RecipeOptions } from './RecipeOptions'
+import { InventoryCosts } from './InventoryCosts'
 import Link from 'next/link'
 import { ArrowUpRight, Boxes, ClipboardList, Plus, Search, Soup } from 'lucide-react'
 import { ingredientUnits, wasteReasons, type WasteReason, type Ingredient, type InventoryData, type RecipeProduct } from '@/lib/api/inventory-types'
@@ -35,7 +36,7 @@ type Change =
   | { action: 'recipe'; id: string; lines: Record<string, number>; previous: Record<string, number> }
   | { action: 'waste'; id: string; quantity: number; reason: WasteReason; note: string; requestId: string }
 const tabs = [{ id: 'stock', label: 'Stock on hand' }, { id: 'recipes', label: 'Recipes' }, { id: 'production', label: 'Check a batch' },
-  { id: 'waste', label: 'Waste' }, { id: 'history', label: 'Stock history' }] as const
+  { id: 'waste', label: 'Waste' }, { id: 'history', label: 'Stock history' }, { id: 'costs', label: 'Ingredient costs' }] as const
 
 function practiceChange(data: InventoryData, change: Change): InventoryData {
   let ingredients = data.ingredients
@@ -76,6 +77,7 @@ export default function InventoryWorkspace({ preview = false }: { preview?: bool
   const [search, setSearch] = useState('')
   const [edit, setEdit] = useState<Edit | null>(null)
   const [busy, setBusy] = useState(false)
+  const [costVersion, setCostVersion] = useState(0)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const load = () => apiGet<{ data: InventoryData }>('/api/inventory')
@@ -136,9 +138,9 @@ export default function InventoryWorkspace({ preview = false }: { preview?: bool
     {!data && error && <button className="btn btn-secondary" disabled={busy} onClick={() => void refresh()}>Try again</button>}
     {data && <>
       <div className="filter-toolbar inventory-toolbar">
-        <nav className="filter-tabs" aria-label="Ingredient views">{tabs.map(item => <button key={item.id} className={`filter-tab ${tab === item.id ? 'active' : ''}`}
+        <nav className="filter-tabs" aria-label="Ingredient views">{tabs.filter(item => !preview || item.id !== 'costs').map(item => <button key={item.id} className={`filter-tab ${tab === item.id ? 'active' : ''}`}
           aria-pressed={tab === item.id} disabled={busy} onClick={() => { setTab(item.id); setSearch(''); open(null) }}>{item.label}</button>)}</nav>
-        {!preview && <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void refresh()}>Refresh</button>}
+        {!preview && <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => tab === 'costs' ? setCostVersion(value => value + 1) : void refresh()}>Refresh</button>}
       </div>
       {edit && (typeof edit === 'object' && 'wasteFor' in edit
         ? <WasteForm key={edit.wasteFor.id} ingredient={edit.wasteFor} busy={busy} save={save} close={() => open(null)}/>
@@ -158,6 +160,7 @@ export default function InventoryWorkspace({ preview = false }: { preview?: bool
         </table></div>{!stock.some(item => match(item.name)) && <p className="inventory-empty">No ingredients found. Add an ingredient to start tracking it.</p>}
       </section>}
       {tab === 'production' && <ProductionCheck products={products} ingredients={stock}/>}
+      {tab === 'costs' && <InventoryCosts key={costVersion}/>}
       {tab === 'waste' && <section className="panel"><div className="panel-heading"><div><h2>Recent waste</h2>
         <p>Choose Record waste next to an ingredient in Stock on hand.</p></div></div>
         {!data.waste ? <p className="inventory-empty">Waste logging is waiting for database setup.</p> : !data.waste.length
