@@ -2,7 +2,7 @@
   "updated": "2026-12-22",
   "timezone": "Asia/Karachi",
   "baselineCommit": "5713925",
-  "productionStatus": "Migrations 019–049 were verified in Supabase. Staff handovers deployed on Vercel, with live administrator and staff read checks and anonymous access denied. Supabase Cron runs operations and review dispatch. The hosted synthetic review passed with embeddings and all seven roles. Advisory pilot enrollment runs through 2026-12-29 12:06:30 UTC, with a limit of five eligible orders and one per hour. Restaurant sample outcomes are pending.",
+  "productionStatus": "Migrations 019–050 were verified in Supabase. Staff handover and withdrawal are live on Vercel. The handover lifecycle passed in a rolled-back production transaction, and authorized read checks passed for administrators and staff. Supabase Cron runs operations and review dispatch. The hosted synthetic review passed with embeddings and all seven roles. Advisory pilot enrollment runs through 2026-12-29 12:06:30 UTC, with a limit of five eligible orders and one per hour. Restaurant sample outcomes are pending.",
   "statusMeaning": {
     "planned": "Full acceptance not verified; reuse existing working features where present.",
     "partial_local": "Some foundation evidence exists; full proposal acceptance is still open.",
@@ -96,8 +96,8 @@
       "status": "in_progress",
       "productionVerified": false,
       "owner": "Codex implementation",
-      "evidence": ["supabase/migrations/024_staff_tasks.sql", "supabase/migrations/026_staff_availability.sql", "supabase/migrations/043_staff_workload.sql", "supabase/migrations/049_staff_task_handover.sql", "supabase/migrations/050_withdraw_staff_handover.sql", "components/team/TeamTasks.tsx", "tests/staff-tasks.test.mjs"],
-      "openGates": ["Section eligibility", "Historical workload and fairness evaluation", "Hosted concurrency and live handover mutation acceptance"]
+      "evidence": ["supabase/migrations/024_staff_tasks.sql", "supabase/migrations/026_staff_availability.sql", "supabase/migrations/043_staff_workload.sql", "supabase/migrations/049_staff_task_handover.sql", "supabase/migrations/050_withdraw_staff_handover.sql", "supabase/migrations/051_service_section_eligibility.sql", "components/team/TeamTasks.tsx", "tests/staff-tasks.test.mjs"],
+      "openGates": ["Historical workload and fairness evaluation", "Hosted concurrent assignment, section eligibility and browser handover acceptance"]
     },
     {
       "id": "05",

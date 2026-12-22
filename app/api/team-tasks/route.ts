@@ -11,7 +11,8 @@ const version = z.number().int().min(1).max(2147483646)
 const text = (length: number) => z.string().trim().max(length).refine(value => !value.includes('\0'))
 const commands = z.discriminatedUnion('type', [
   z.object({ type: z.literal('create'), title: text(100), kind: z.enum(['kitchen','service','cleaning','manual']),
-    minutes: z.number().int().min(1).max(240), priority: z.boolean(), station: z.uuid().nullable() }).strict(),
+    minutes: z.number().int().min(1).max(240), priority: z.boolean(), station: z.uuid().nullable(),
+    section: text(80).refine(value => value.length > 0).optional() }).strict().refine(value => !value.section || (value.kind === 'service' && value.station === null)),
   z.object({ type: z.literal('setup'), staff: z.uuid(), limit: z.number().int().min(1).max(20),
     station: z.uuid().nullable(), qualified: z.boolean() }).strict(),
   z.object({ type: z.literal('assign'), id: z.uuid(), version, staff: z.uuid().nullable(), reason: text(200) }).strict(),
@@ -34,7 +35,8 @@ export async function GET() {
     const user = await signedIn()
     const db = await createAdminClient()
     const actor = { p_actor: user.id }
-    let { data, error } = await db.rpc('staff_handover_workspace', actor)
+    let { data, error } = await db.rpc('staff_section_task_workspace', actor)
+    if (missingMigration(error?.code)) ({ data,error }=await db.rpc('staff_handover_workspace',actor))
     if (missingMigration(error?.code)) ({ data,error }=await db.rpc('staff_workload_workspace',actor))
     if (missingMigration(error?.code)) ({ data,error }=await db.rpc('staff_available_task_workspace',actor))
     if (missingMigration(error?.code)) ({ data,error }=await db.rpc('staff_task_workspace',actor))
@@ -59,7 +61,9 @@ export async function POST(request: Request) {
     const actor = { p_actor: user.id }
     let result
     switch (input.type) {
-      case 'create': result = await db.rpc('staff_create_task',{ ...actor,p_title:input.title,p_kind:input.kind,p_minutes:input.minutes,p_priority:Number(input.priority),p_station:input.station }); break
+      case 'create': result = input.section
+        ? await db.rpc('staff_create_section_task',{ ...actor,p_title:input.title,p_minutes:input.minutes,p_priority:Number(input.priority),p_section:input.section })
+        : await db.rpc('staff_create_task',{ ...actor,p_title:input.title,p_kind:input.kind,p_minutes:input.minutes,p_priority:Number(input.priority),p_station:input.station }); break
       case 'setup': result = await db.rpc('staff_configure_task_eligibility',{ ...actor,p_staff:input.staff,p_limit:input.limit,p_station:input.station,p_qualified:input.qualified }); break
       case 'assign': result = await db.rpc('staff_assign_task',{ ...actor,p_task:input.id,p_version:input.version,p_staff:input.staff,p_reason:input.reason }); break
       case 'advance': result = await db.rpc('staff_advance_task',{ ...actor,p_task:input.id,p_version:input.version,p_action:input.action }); break
