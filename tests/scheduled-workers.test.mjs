@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { createOperationsDatabase } from './helpers/operations-database.mjs'
 
 test('scheduled workers claim their ticket once, limit idle requests and report synthetic pilot results', async () => {
@@ -31,5 +32,22 @@ test('scheduled workers claim their ticket once, limit idle requests and report 
     assert.deepEqual(health.pilots[0].roles, roles.toSorted())
     assert.equal(health.pilots[0].embeddings_verified, true)
     assert.ok(health.workers.every(worker => !('ticket' in worker)))
+  } finally { await db.close() }
+})
+
+test('the shadow pilot waits for synthetic verification and enrols only one fresh order per hour', async () => {
+  const db = await createOperationsDatabase()
+  try {
+    const sql = await readFile('supabase/hosted/shadow_pilot.sql', 'utf8')
+    await db.exec(sql.replace(/^SELECT cron\.schedule\(.+\);\r?$/m, ''))
+    const one = async sql => Object.values((await db.query(sql)).rows[0])[0]
+    assert.equal(await one('select public.rms_enrol_shadow_pilot_order()'), false)
+    await db.exec("insert into public.rms_review_pilots(kind,state,finished_at) values('synthetic','completed',now())")
+    await db.exec(sql.replace(/^SELECT cron\.schedule\(.+\);\r?$/m, ''))
+    await db.exec("insert into public.orders(order_type,status) values('takeaway','active'),('takeaway','active')")
+    await db.exec("insert into public.order_items(order_id,unit_price,quantity,subtotal) select id,1,1,1 from public.orders where status='active'")
+    assert.equal(await one('select public.rms_enrol_shadow_pilot_order()'), true)
+    assert.equal(await one('select public.rms_enrol_shadow_pilot_order()'), false)
+    assert.equal(await one("select count(*)::int from public.rms_review_pilots where kind='shadow'"), 1)
   } finally { await db.close() }
 })

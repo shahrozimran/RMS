@@ -53,3 +53,41 @@ test('waste writes one signed stock movement and a cost snapshot, including on r
   try { await assert.rejects(db.query('select * from public.ingredient_waste'), /permission denied/) }
   finally { await db.exec('reset role') }
 })
+
+test('option recipes are authorized, frozen on confirmation and accounted for in prepared waste', async () => {
+  const scalar = async (sql, args) => Object.values((await db.query(sql, args)).rows[0])[0]
+  const { admin, waiter, ingredient, pizza, burger } = fixture
+  const addon = await scalar('select id from public.modifiers where product_id=$1', [pizza])
+  const options = (size, extra) => ({ variants: { Large: { [ingredient]: size } }, modifiers: { [addon]: { [ingredient]: extra } } })
+  const publish = (actor, version, config) => scalar('select public.save_recipe_options($1,$2,$3,$4)', [actor, pizza, version, config])
+  const count = async () => Number(await scalar('select quantity_available from public.ingredients where id=$1', [ingredient]))
+  const save = (quantity, modifiers, id = null, shared = []) => scalar('select public.save_order($1,$2,$3,$4)', [waiter,
+    { order_type: 'takeaway', items: [{ product_id: pizza, quantity, variant_label: 'Large', selected_modifiers: modifiers }, ...shared] }, id, 'staff'])
+  const startStock = await count()
+  await assert.rejects(publish(waiter, 0, options(200, 25)), /Permission|Administrator/)
+  assert.equal(await publish(admin, 0, options(200, 25)), 1)
+  await assert.rejects(publish(admin, 0, options(300, 25)), /recipe changed/)
+  const checked = await scalar('select public.recipe_options_workspace($1,$2)', [admin, pizza])
+  assert.deepEqual(checked.options, options(200, 25))
+  const selected = [{ id: addon }]
+  const order = await save(2, selected, null, [{ product_id: burger, quantity: 1 }])
+  assert.equal(await count(), startStock - 530)
+  assert.equal(await publish(admin, 1, options(250, -10)), 2)
+  await save(3, selected, order.id)
+  assert.equal(await count(), startStock - 675)
+  const unprepared = await save(1, selected)
+  assert.equal(await count(), startStock - 915)
+  await scalar('select public.void_order($1,$2,$3)', [unprepared.id, 'Cancelled before prep', admin])
+  assert.equal(await count(), startStock - 675)
+  const ticket = (await scalar('select public.kitchen_workspace($1)', [admin])).tickets.find(t => t.order_id === order.id)
+  await db.query("select public.kitchen_advance_ticket($1,$2,$3,'start')", [admin, ticket.id, ticket.version])
+  await db.query('select public.void_order($1,$2,$3)', [order.id, 'Cancelled after prep', admin])
+  assert.equal(await count(), startStock - 675)
+  assert.equal(Number(await scalar('select quantity from public.prepared_order_waste where order_id=$1 and ingredient_id=$2', [order.id, ingredient])), 675)
+  assert.equal(await publish(admin, 2, options(200, -201)), 3)
+  await assert.rejects(save(1, selected), /remove more than the recipe contains/)
+  assert.equal(await count(), startStock - 675)
+  await db.exec('set role authenticated')
+  try { await assert.rejects(db.query('select * from public.recipe_option_versions'), /permission denied/) }
+  finally { await db.exec('reset role') }
+})

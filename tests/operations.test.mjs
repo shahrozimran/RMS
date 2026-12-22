@@ -57,10 +57,23 @@ test('order confirmation captures safe facts and queue work in the same business
   const events = await query('select * from public.operations_events where correlation_id=$1', [order.id])
   assert.ok(events.some(row => row.entity_type === 'order' && row.payload.status === 'active'))
   assert.ok(events.some(row => row.entity_type === 'order_item'))
+  assert.ok(events.some(row => row.entity_type === 'kitchen_ticket' && row.payload.status === 'queued'))
   assert.ok(events.every(row => row.restaurant_id && row.recorded_at && row.occurred_at))
   assert.doesNotMatch(JSON.stringify(events), /PRIVATE CUSTOMER|03001234567|PRIVATE NOTE/)
   for (const event of events) assert.equal(Number(await scalar('select count(*) from public.operations_jobs where event_id=$1', [event.id])), 1)
   assert.equal(Number(await scalar('select quantity_available from public.ingredients where id=$1', [fixture.ingredient])), 1920)
+})
+
+test('floor activity is replayable without copying the guest section label', async () => {
+  const party = randomUUID()
+  await db.query("insert into public.tables(table_number,capacity,section) values('Event fixture',4,'PRIVATE SECTION LABEL')")
+  await db.query('select public.floor_add_party($1,$2,2,$3)', [fixture.waiter, party, 'PRIVATE SECTION LABEL'])
+  const [event] = await query("select * from public.operations_events where entity_type='floor_party' and entity_id=$1", [party])
+  assert.equal(event.payload.size, 2)
+  assert.equal(event.payload.status, 'waiting')
+  assert.doesNotMatch(JSON.stringify(event.payload), /PRIVATE SECTION LABEL/)
+  await drain()
+  assert.equal(await scalar("select snapshot->>'status' from public.operations_projections where entity_type='floor_party' and entity_id=$1", [party]), 'waiting')
 })
 
 test('a failed transaction leaves neither an event nor an outbox job or new entity version', async () => {

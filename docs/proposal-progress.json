@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-19",
+  "updated": "2026-12-22",
   "timezone": "Asia/Karachi",
   "baselineCommit": "5713925",
-  "productionStatus": "Migrations 019–036 were applied and verified on RMS Supabase. Hosted web and permanent worker rollout remains open.",
+  "productionStatus": "Migrations 019–037 and the Vercel web and worker deployment were verified. Supabase Cron runs operations and review dispatch. The hosted synthetic review passed with embeddings and all seven roles. Advisory pilot enrollment runs through 2026-12-29 12:06:30 UTC, with a limit of five eligible orders and one per hour. Restaurant sample outcomes are pending.",
   "statusMeaning": {
     "planned": "Full acceptance not verified; reuse existing working features where present.",
     "partial_local": "Some foundation evidence exists; full proposal acceptance is still open.",
@@ -19,12 +19,12 @@
         "docs/OPERATIONS_FOUNDATION.md",
         "tests/helpers/operations-database.mjs",
         "tests/operations.test.mjs",
+        "tests/postgres/concurrency.mjs",
+        ".github/workflows/verify-rms.yml",
         "package-lock.json"
       ],
       "openGates": [
-        "Managed staging and backup restoration",
-        "Real PostgreSQL concurrency testing",
-        "Deployed web/worker revision inventory",
+        "Managed staging and an isolated restore of a managed backup (disposable native PostgreSQL races and restore passed in CI)",
         "Measured restaurant peak workload",
         "Pre-existing lint remediation"
       ]
@@ -39,13 +39,13 @@
         "supabase/migrations/019_operations_foundation.sql",
         "scripts/operations-worker.mjs",
         "app/admin/operations/page.tsx",
-        "tests/operations.test.mjs"
+        "tests/operations.test.mjs",
+        "supabase/migrations/038_operational_domain_events.sql"
       ],
       "openGates": [
-        "Supervised hosted worker and matching web deployment",
-        "Domain-specific state producers and lifecycle workflows",
+        "Hosted acceptance of new kitchen, floor, purchasing and governed-action events",
         "Prediction/decision/outcome record producers",
-        "Full KPI wiring and real PostgreSQL concurrency/recovery checks"
+        "Full KPI wiring and recovery during managed staging load"
       ]
     },
     {
@@ -56,14 +56,14 @@
       "owner": "Codex implementation",
       "evidence": [
         "supabase/migrations/020_ingredient_waste.sql",
+        "supabase/migrations/039_prepared_order_waste.sql",
+        "supabase/migrations/040_recipe_options.sql",
         "components/inventory/InventoryWorkspace.tsx",
         "tests/inventory-phase-two.test.mjs"
       ],
       "openGates": [
-        "Versioned variant and modifier recipes",
-        "Prepared cancellation and waste integration with kitchen states",
         "Ingredient cost history and recipe costs",
-        "Matching hosted web deployment"
+        "Matching hosted web deployment and authenticated verification of option recipes and prepared cancellations"
       ]
     },
     {
@@ -209,7 +209,7 @@
       "productionVerified": false,
       "owner": "Codex implementation",
       "evidence": ["scripts/verify-agent-provider.mjs", "docs/AGENT_RAG.md"],
-      "openGates": ["Live OpenRouter embeddings and structured seven-role answers passed on synthetic data; staging and production need the verified configuration", "Document embedding coverage and permission/freshness evaluation", "Controlled restaurant pilot and KPI review"]
+      "openGates": ["Document embedding coverage and permission/freshness evaluation", "Eligible live order samples and KPI review after the scheduled pilot window"]
     }
   ],
   "requirements": [
