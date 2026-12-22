@@ -2,7 +2,7 @@
   "updated": "2026-12-22",
   "timezone": "Asia/Karachi",
   "baselineCommit": "5713925",
-  "productionStatus": "Migrations 019–041 were verified in Supabase. Supabase Cron runs operations and review dispatch. The hosted synthetic review passed with embeddings and all seven roles. Advisory pilot enrollment runs through 2026-12-29 12:06:30 UTC, with a limit of five eligible orders and one per hour. Restaurant sample outcomes are pending.",
+  "productionStatus": "Migrations 019–043 were verified in Supabase. Supabase Cron runs operations and review dispatch. The hosted synthetic review passed with embeddings and all seven roles. Advisory pilot enrollment runs through 2026-12-29 12:06:30 UTC, with a limit of five eligible orders and one per hour. Restaurant sample outcomes are pending.",
   "statusMeaning": {
     "planned": "Full acceptance not verified; reuse existing working features where present.",
     "partial_local": "Some foundation evidence exists; full proposal acceptance is still open.",
@@ -106,11 +106,12 @@
       "owner": "Codex implementation",
       "evidence": [
         "supabase/migrations/027_floor_service.sql",
+        "supabase/migrations/044_floor_order_transfer.sql",
         "components/floor/FloorWorkspace.tsx",
         "tests/floor-service.test.mjs"
       ],
       "openGates": [
-        "Combined tables and moving a party with an open check",
+        "Combined tables and transfer during a split checkout",
         "Hosted PostgreSQL concurrent seating and QR confirmation verification",
         "Matching hosted web deployment"
       ]

@@ -68,5 +68,22 @@ try {
   for (const id of waiting) await pool.query("SELECT public.floor_add_party($1,$2,2,'Fixture dining')", [actor, id])
   await compete("SELECT public.floor_party_action($1,$2,'seat',$3)", [actor, waiting[0], table], [actor, waiting[1], table], /no longer available/)
   assert.equal(await scalar(pool, 'SELECT count(*)::int FROM public.floor_sessions WHERE table_id=$1 AND departed_at IS NULL', [table]), 1)
-  console.log('Native PostgreSQL verified shared-stock confirmation, checkout races and concurrent seating.')
+  const target = await scalar(pool, "INSERT INTO public.tables(table_number,capacity) VALUES('Native move',4) RETURNING id")
+  const dish = await scalar(pool, "INSERT INTO public.products(name,base_price) VALUES('Verification transfer',5) RETURNING id")
+  const transfer = await scalar(pool, 'SELECT public.save_order($1,$2)', [actor,
+    { order_type: 'dine_in', table_id: table, items: [{ product_id: dish, quantity: 1 }] }])
+  const checkoutLock = await pool.connect()
+  try {
+    await checkoutLock.query('BEGIN')
+    await checkoutLock.query('SELECT id FROM public.orders WHERE id=$1 FOR UPDATE', [transfer.id])
+    await assert.rejects(scalar(pool, "SELECT public.floor_party_action($1,$2,'move',$3)", [actor, waiting[0], target]),
+      error => error.code === '55P03')
+    assert.equal(await scalar(checkoutLock, 'SELECT table_id FROM public.orders WHERE id=$1', [transfer.id]), table)
+  } finally {
+    await checkoutLock.query('ROLLBACK')
+    checkoutLock.release()
+  }
+  await scalar(pool, "SELECT public.floor_party_action($1,$2,'move',$3)", [actor, waiting[0], target])
+  assert.equal(await scalar(pool, 'SELECT table_id FROM public.orders WHERE id=$1', [transfer.id]), target)
+  console.log('Native PostgreSQL verified shared stock, checkout races, concurrent seating and open-check transfer locking.')
 } finally { await pool.end() }
