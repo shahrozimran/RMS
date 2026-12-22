@@ -12,6 +12,9 @@ export type KitchenStation = {
   opens_at?: string | null
   closes_at?: string | null
   within_hours?: boolean
+  require_qualified_cook?: boolean
+  qualified_on_shift?: number
+  can_start_with_coverage?: boolean
 }
 
 export type KitchenTicket = {
@@ -51,6 +54,7 @@ export type KitchenWorkspaceData = {
   planning?: boolean
   preparation_steps?: boolean
   station_hours?: boolean
+  coverage?: boolean
   stations: KitchenStation[]
   products: { id: string; name: string; station_id: string | null; steps?: string[] }[]
   tickets: KitchenTicket[]

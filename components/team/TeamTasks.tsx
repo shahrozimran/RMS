@@ -10,8 +10,9 @@ const statuses = { queued: 'Unassigned', assigned: 'Assigned', accepted: 'Accept
 const actions = { assigned: 'accept', accepted: 'start', started: 'complete' } as const
 type Task = { id: string; title: string; kind: keyof typeof kinds; status: keyof typeof statuses; version: number;
   assigned_to: string | null; estimated_minutes: number; priority: number; assignee: string | null; station: string | null; station_id: string | null; created_at: string }
-type Member = { id: string; name: string; role: string; task_limit: number; active_tasks: number; on_shift: boolean; on_break?:boolean; qualifications: string[] }
-type Workspace = { admin:boolean; breaks?:boolean; on_shift?:boolean; on_break?:boolean; tasks:Task[]; team:Member[]; stations:{ id:string;name:string }[] }
+type Member = { id: string; name: string; role: string; task_limit: number; active_tasks: number; on_shift: boolean; on_break?: boolean;
+  qualifications: string[]; open_minutes?: number; shift_seconds?: number | null; break_seconds?: number | null }
+type Workspace = { admin:boolean; breaks?:boolean; on_shift?:boolean; on_break?:boolean; workload?:boolean; tasks:Task[]; team:Member[]; stations:{ id:string;name:string }[] }
 
 const sampleTeam: Workspace = {
   admin:true,breaks:true,
@@ -79,6 +80,15 @@ export default function TeamTasks({ preview = false }: { preview?: boolean }) {
         <button className="btn btn-secondary" disabled={busy} onClick={()=>void submit({type:'break',onBreak:!data.on_break})}>{data.on_break ? 'End break' : 'Start break'}</button>
       </div>}
       {data.admin && <AdminTaskForms data={data} busy={busy} submit={submit}/>}
+      {data.admin && data.workload && <details className="panel kitchen-settings"><summary>Team workload and breaks</summary>
+        {data.team.length ? <table className="data-table"><thead><tr><th>Team member</th><th>Availability</th><th>Open work</th><th>Current shift</th><th>Recorded breaks</th></tr></thead>
+          <tbody>{data.team.map(member => <tr key={member.id}>
+            <td>{member.name}</td><td>{member.on_break ? 'On break' : member.on_shift ? 'On shift' : 'Off shift'}</td>
+            <td>{member.active_tasks} of {member.task_limit} tasks · {member.open_minutes} min estimated</td>
+            <td>{member.shift_seconds == null ? '—' : `${Math.floor(member.shift_seconds / 60)} min`}</td>
+            <td>{member.break_seconds == null ? '—' : `${Math.floor(member.break_seconds / 60)} min`}</td>
+          </tr>)}</tbody></table> : <p className="muted">No active team members.</p>}
+      </details>}
       <section className="panel"><div className="panel-heading"><h2>Open tasks</h2></div>
         <div className="kitchen-ticket-list">{data.tasks.length ? data.tasks.map(task => <article key={task.id} className="kitchen-ticket">
           <div className="kitchen-ticket-meta"><span>{kinds[task.kind]}{task.station ? ` · ${task.station}` : ''}</span><strong>{statuses[task.status]}</strong></div>

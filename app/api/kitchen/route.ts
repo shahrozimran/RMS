@@ -23,6 +23,7 @@ const commands = z.discriminatedUnion('type', [
     previous: z.array(z.string().min(1).max(80)).max(12) }).strict(),
   z.object({ type:z.literal('hours'),station:z.uuid(),zone:z.string().regex(/^[A-Za-z0-9_+./-]{1,80}$/).nullable(),
     opens:stationTime,closes:stationTime }).strict(),
+  z.object({ type: z.literal('coverage'), station: z.uuid(), required: z.boolean() }).strict(),
 ])
 
 async function kitchenSession() {
@@ -40,7 +41,8 @@ export async function GET(request: NextRequest) {
     if (station !== null && !z.uuid().safeParse(station).success) throw new ApiError('Choose a valid station.')
     const db = await createAdminClient()
     const parameters = { p_actor: user.id, p_station: station }
-    let { data, error } = await db.rpc('kitchen_hours_workspace', parameters)
+    let { data, error } = await db.rpc('kitchen_coverage_workspace', parameters)
+    if (missingMigration(error?.code)) ({ data, error } = await db.rpc('kitchen_hours_workspace', parameters))
     if (missingMigration(error?.code)) ({ data, error } = await db.rpc('kitchen_preparation_workspace', parameters))
     if (missingMigration(error?.code)) ({ data, error } = await db.rpc('kitchen_planning_workspace', parameters))
     if (missingMigration(error?.code)) ({ data, error } = await db.rpc('kitchen_workspace', parameters))
@@ -72,6 +74,7 @@ export async function POST(request: Request) {
       case 'step': result = await db.rpc('kitchen_finish_step', { ...actor, p_ticket: input.id, p_version: input.version, p_position: input.position }); break
       case 'recipe_steps': result = await db.rpc('kitchen_set_product_steps', { ...actor, p_product: input.product, p_steps: input.steps, p_previous: input.previous }); break
       case 'hours': result = await db.rpc('kitchen_set_station_hours', { ...actor,p_station:input.station,p_zone:input.zone,p_opens:input.opens,p_closes:input.closes }); break
+      case 'coverage': result = await db.rpc('kitchen_configure_coverage', { ...actor, p_station: input.station, p_required: input.required }); break
     }
     const { error } = result
     if (missingMigration(error?.code)) throw new ApiError('Kitchen board setup is pending.', 503)

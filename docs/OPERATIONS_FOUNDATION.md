@@ -68,8 +68,8 @@ Migration 037 adds short-lived dispatch tickets and advisory pilot records. Afte
 Verify the schedule in Supabase Cron and call `rms_worker_health()` from the SQL editor to check dispatch completion and the role names, citations and embedding status of recent pilots. The report excludes order identifiers, evidence excerpts and dispatch tickets. A synthetic pilot can be requested by inserting a row with `kind='synthetic'` into `rms_review_pilots` from the trusted SQL console. Live shadow samples use `kind='shadow'` with an active order ID and expire after 15 minutes. Their results stay in the pilot table and cannot trigger an operational action. Use `cron.alter_job` with `active := false` on `rms-production-workers` to stop new dispatches.
 
 Once the synthetic pilot succeeds, `supabase/hosted/shadow_pilot.sql` opens a seven-day window. It selects up to five newly created eligible orders, at most one per hour. The window closes automatically. A review that can no longer match its active-order snapshot is recorded separately. No restaurant impact can be measured until enough real results are available.
-- Managed staging, backup restoration, PostgreSQL concurrency tests, hosted worker supervision and production web deployment remain open in the progress register.
-- Later phase 01 work includes domain-specific state contracts/producers, initial prediction/decision/outcome records and complete metric wiring. Recipe variants, advanced kitchen/staff/floor behavior, documents, live graph reasoning, forecasting, simulation and seven-agent action execution are not claimed by this increment.
+
+On 22 December 2026, the hosted worker and enrollment jobs were active. The synthetic run completed with all seven roles, seven citations and verified embeddings. The advisory window ends 29 December 2026 at 12:06:30 UTC. A native PostgreSQL CI job now checks concurrent stock, checkout and seating transactions and restores a disposable database archive. Managed staging and recovery of a managed backup remain open. See `proposal-progress.json` for the current implementation gates and any verification still needed.
 
 ## OpenRouter activation changes
 

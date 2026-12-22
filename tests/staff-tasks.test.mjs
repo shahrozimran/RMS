@@ -90,3 +90,22 @@ test('breaks exclude staff from allocation, and ending a break restores eligibil
   await assert.rejects(advance(fixture.waiter,task,2,'accept'),/on break/)
   await assert.rejects(setBreak(offShift,true),/Clock in/)
 })
+
+test('break time is accumulated once across shift changes and workload is restricted to admins', async () => {
+  const actor = fixture.waiter
+  const read = actorId => scalar('select public.staff_workload_workspace($1)', [actorId])
+  const work = async () => (await read(fixture.admin)).team.find(member => member.id === actor)
+  await db.query("update public.shifts set break_started_at=clock_timestamp()-interval '2 minutes' where staff_id=$1 and clock_out is null", [actor])
+  assert.ok((await work()).break_seconds >= 120)
+  assert.ok((await work()).open_minutes > 0)
+  await scalar('select public.staff_set_task_break($1,false)', [actor])
+  const finishedBreak = (await work()).break_seconds
+  await scalar('select public.staff_set_task_break($1,false)', [actor])
+  assert.equal((await work()).break_seconds, finishedBreak)
+  await db.query("update public.shifts set break_started_at=clock_timestamp()-interval '1 minute' where staff_id=$1 and clock_out is null", [actor])
+  const closed = (await db.query('update public.shifts set clock_out=clock_timestamp() where staff_id=$1 and clock_out is null returning recorded_break_seconds,break_started_at', [actor])).rows[0]
+  assert.ok(Number(closed.recorded_break_seconds) >= finishedBreak + 60)
+  assert.equal(closed.break_started_at, null)
+  assert.equal((await work()).break_seconds, null)
+  assert.deepEqual((await read(actor)).team, [])
+})
