@@ -18,6 +18,23 @@ const create = (actor = waiter, data = payload()) => rpc('save_order',[actor,JSO
 const settle = (id,amount=10.5,extra={}) => rpc('settle_order',[waiter,id,JSON.stringify([{method:'cash',amount,cash_tendered:amount}]),extra.code??null,extra.discount??0],['uuid','uuid','jsonb','text','numeric'])
 const stockCount = async id => Number(await scalar('select quantity_available from public.ingredients where id=$1',[id]))
 
+test('PostgREST POST helpers that lock the actor are declared volatile and server-only', async () => {
+  const names = ['inventory_workspace', 'inventory_question_facts', 'review_document_search', 'question_history_safe',
+    'agent_handoff_history', 'agent_action_workspace', 'operations_outcomes_report', 'restaurant_graph_question_facts',
+    'recipe_options_workspace', 'inventory_costs', 'inventory_serving_cost']
+  const functions = await query(`select p.proname, p.provolatile,
+    has_function_privilege('authenticated',p.oid,'EXECUTE') as browser,
+    has_function_privilege('service_role',p.oid,'EXECUTE') as server
+    from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname=any($1::text[])`, [names])
+  assert.equal(functions.length, names.length)
+  for (const fn of functions) {
+    assert.equal(fn.provolatile, 'v', fn.proname)
+    assert.equal(fn.browser, false, fn.proname)
+    assert.equal(fn.server, true, fn.proname)
+  }
+})
+
 async function legacyOrder(productId = product, quantity = 1) {
   const orderId = await scalar("insert into public.orders(staff_id,order_type,status,subtotal,tax_amount,total) values($1,'takeaway','active',$2,$3,$4) returning id",
     [waiter,10*quantity,0.5*quantity,10.5*quantity])
