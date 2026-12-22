@@ -9,12 +9,14 @@ const kinds = { manual: 'General', kitchen: 'Kitchen', service: 'Service', clean
 const statuses = { queued: 'Unassigned', assigned: 'Assigned', accepted: 'Accepted', started: 'In progress' }
 const actions = { assigned: 'accept', accepted: 'start', started: 'complete' } as const
 type Task = { id: string; title: string; kind: keyof typeof kinds; status: keyof typeof statuses; version: number;
-  assigned_to: string | null; estimated_minutes: number; priority: number; assignee: string | null; station: string | null; station_id: string | null; created_at: string }
+  assigned_to: string | null; estimated_minutes: number; priority: number; assignee: string | null; station: string | null; station_id: string | null;
+  service_section?: string | null; section_owner?: string | null; created_at: string }
 type Member = { id: string; name: string; role: string; task_limit: number; active_tasks: number; on_shift: boolean; on_break?: boolean;
   qualifications: string[]; open_minutes?: number; shift_seconds?: number | null; break_seconds?: number | null }
 type Handover = { task_id: string; task_version: number; title: string; notes: string; proposed_owner: string }
 type Workspace = { admin:boolean; breaks?:boolean; on_shift?:boolean; on_break?:boolean; workload?:boolean; supports_handovers?: boolean;
-  supports_handover_withdrawal?: boolean; handovers?: Handover[]; tasks:Task[]; team:Member[]; stations:{ id:string;name:string }[] }
+  supports_handover_withdrawal?: boolean; handovers?: Handover[]; tasks:Task[]; team:Member[]; stations:{ id:string;name:string }[];
+  sections?: { name: string; owner_id: string | null }[] }
 
 const sampleTeam: Workspace = {
   admin:true,breaks:true,
@@ -101,7 +103,7 @@ export default function TeamTasks({ preview = false }: { preview?: boolean }) {
       </section>}
       <section className="panel"><div className="panel-heading"><h2>Open tasks</h2></div>
         <div className="kitchen-ticket-list">{data.tasks.length ? data.tasks.map(task => <article key={task.id} className="kitchen-ticket">
-          <div className="kitchen-ticket-meta"><span>{kinds[task.kind]}{task.station ? ` · ${task.station}` : ''}</span><strong>{statuses[task.status]}</strong></div>
+          <div className="kitchen-ticket-meta"><span>{[kinds[task.kind],task.station,task.service_section].filter(Boolean).join(' · ')}</span><strong>{statuses[task.status]}</strong></div>
           <h3>{task.title}</h3>
           <p>{task.priority ? 'Priority · ' : ''}{task.estimated_minutes} min{task.assignee && data.admin ? ` · ${task.assignee}` : ''}</p>
           <p className="muted">Added <LocalDateTime value={task.created_at} mode="date"/> · <LocalDateTime value={task.created_at}/></p>
@@ -134,7 +136,7 @@ function AssignmentForm({ task,team,busy,submit,handover }: { task:Task;team:Mem
     <label className="input-group"><span className="input-label">Team member</span>
       <select className="input" name="staff" required={reassign}><option value="">{reassign ? 'Choose a team member' : 'Choose by workload and qualifications'}</option>
         {team.filter(member => member.on_shift && !member.on_break && member.active_tasks < member.task_limit && member.id !== task.assigned_to
-          && (!task.station_id || member.qualifications.includes(task.station_id)))
+          && (!task.station_id || member.qualifications.includes(task.station_id)) && (!task.service_section || task.section_owner === member.id))
           .map(member => <option key={member.id} value={member.id}>{member.name} · {member.active_tasks}/{member.task_limit} tasks</option>)}</select></label>
     {reassign && <label className="input-group"><span className="input-label">{handover ? 'Handover notes and next steps' : 'Reason for reassignment'}</span><input className="input" name="reason" required minLength={3} maxLength={200}/></label>}
     <button className="btn btn-primary" disabled={busy}>{handover ? 'Request handover' : reassign ? 'Save reassignment' : 'Assign'}</button>
@@ -150,13 +152,20 @@ function AdminTaskForms({ data,busy,submit }: { data:Workspace;busy:boolean;subm
     <div className="kitchen-settings-grid">
       <div><h2>New task</h2><form onSubmit={async event => {
         event.preventDefault(); const form=event.currentTarget; const fields=new FormData(form)
+        const section = fields.get('section')
         if (await submit({ type:'create',title:String(fields.get('title')),kind,station:kind==='kitchen' ? String(fields.get('station')) : null,
+          ...(typeof section === 'string' && section ? { section } : {}),
           minutes:Number(fields.get('minutes')),priority:fields.get('priority')==='on' })) { form.reset(); setKind('manual') }
       }}><label className="input-group"><span className="input-label">Task name</span><input className="input" name="title" required maxLength={100}/></label>
         <label className="input-group"><span className="input-label">Type</span><select className="input" value={kind} onChange={event => setKind(event.target.value as keyof typeof kinds)}>
           {Object.entries(kinds).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         {kind==='kitchen' && <label className="input-group"><span className="input-label">Kitchen station</span><select className="input" name="station" required>
           <option value="">Choose station</option>{data.stations.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+        {kind==='service' && !!data.sections?.length && <label className="input-group"><span className="input-label">Floor section</span>
+          <select className="input" name="section"><option value="">Any floor section</option>
+            {data.sections.map(section => <option key={section.name}>{section.name}</option>)}</select>
+          <small>Section tasks go to the section owner set in Floor service.</small>
+        </label>}
         <label className="input-group"><span className="input-label">Estimated minutes</span><input className="input" name="minutes" type="number" min={1} max={240} defaultValue={10} required/></label>
         <label><input name="priority" type="checkbox"/> Priority</label><button className="btn btn-primary" disabled={busy}>Create task</button>
       </form></div>
