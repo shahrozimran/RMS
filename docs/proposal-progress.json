@@ -2,7 +2,7 @@
   "updated": "2026-12-22",
   "timezone": "Asia/Karachi",
   "baselineCommit": "5713925",
-  "productionStatus": "Migrations 019–043 were verified in Supabase. Supabase Cron runs operations and review dispatch. The hosted synthetic review passed with embeddings and all seven roles. Advisory pilot enrollment runs through 2026-12-29 12:06:30 UTC, with a limit of five eligible orders and one per hour. Restaurant sample outcomes are pending.",
+  "productionStatus": "Migrations 019–044 were verified in Supabase. Supabase Cron runs operations and review dispatch. The hosted synthetic review passed with embeddings and all seven roles. Advisory pilot enrollment runs through 2026-12-29 12:06:30 UTC, with a limit of five eligible orders and one per hour. Restaurant sample outcomes are pending.",
   "statusMeaning": {
     "planned": "Full acceptance not verified; reuse existing working features where present.",
     "partial_local": "Some foundation evidence exists; full proposal acceptance is still open.",
@@ -131,8 +131,8 @@
       "status": "in_progress",
       "productionVerified": false,
       "owner": "Codex implementation",
-      "evidence": ["supabase/migrations/029_procurement.sql", "components/inventory/ProcurementWorkspace.tsx", "tests/procurement.test.mjs"],
-      "openGates": ["Approved external submission connector", "Expected-date-aware inbound quantity and calibrated demand", "Matching hosted web deployment"]
+      "evidence": ["supabase/migrations/029_procurement.sql", "supabase/migrations/045_inbound_delivery_horizon.sql", "components/inventory/ProcurementWorkspace.tsx", "tests/procurement.test.mjs"],
+      "openGates": ["Approved external submission connector", "Demand calibrated from live history", "Matching hosted web deployment"]
     },
     {
       "id": "08",

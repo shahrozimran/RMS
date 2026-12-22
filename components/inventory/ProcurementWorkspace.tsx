@@ -11,7 +11,8 @@ type Offer = { id: string; supplier_id: string; ingredient_id: string; supplier_
 type Line = { id: string; offer_id: string; ingredient_id: string; ordered_packs: number; received_packs: number; pack_price_cents: number }
 type Purchase = { id: string; supplier_id: string; status: 'draft' | 'approved' | 'partial' | 'received' | 'cancelled';
   expected_on: string | null; currency: string; lines: Line[] }
-type Suggestion = { ingredient_id: string; name: string; unit: string; quantity: number; inbound: number; offer_id: string | null; packs: number | null; lead_days: number | null }
+type Suggestion = { ingredient_id: string; name: string; unit: string; quantity: number; inbound: number; inbound_unconfirmed?: number;
+  offer_id: string | null; packs: number | null; lead_days: number | null }
 type Receipt = { id: string; line_id: string; packs: number; stock_quantity: number; batch: string | null; expires_on: string | null; recorded_at: string; note: string | null }
 type ReorderPolicy = { ingredient_id: string; preferred_offer: string | null; safety_quantity: number; target_quantity: number; daily_demand: number }
 type Data = { suppliers: Supplier[]; ingredients: Ingredient[]; offers: Offer[]; purchases: Purchase[]; suggestions: Suggestion[]; receipts: Receipt[]; policies: ReorderPolicy[] }
@@ -178,8 +179,11 @@ export function ProcurementWorkspace() {
           {data.suggestions.length === 0 && <p>Stock and expected deliveries cover the current reorder levels.</p>}
           {data.suggestions.map(item => {
             const option = data.offers.find(entry => entry.id === item.offer_id)
-            return <article className="guest-bill-share" key={item.ingredient_id}><h3>{item.name}</h3><p>{item.quantity} {item.unit} in stock · {item.inbound} {item.unit} expected</p>
-              {option ? <p>{item.packs} packs from {supplier(option.supplier_id)} · {item.lead_days === null ? 'Lead time missing' : `${item.lead_days} days lead time`}</p> : <p>No active supplier pack is configured.</p>}
+            return <article className="guest-bill-share" key={item.ingredient_id}><h3>{item.name}</h3>
+              <p>{item.quantity} {item.unit} in stock · {item.inbound} {item.unit} expected within lead time</p>
+              {!!item.inbound_unconfirmed && <p>Check outstanding deliveries for {item.inbound_unconfirmed} {item.unit} that are late, undated, or due after the reorder window.</p>}
+              {option ? <p>{item.lead_days === null ? `Set a lead time for ${supplier(option.supplier_id)} to estimate packs.`
+                : `${item.packs} packs from ${supplier(option.supplier_id)} · ${item.lead_days} days lead time`}</p> : <p>No active supplier pack is configured.</p>}
               {option && item.packs && item.packs <= 100000 && <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => void save({
                 action: 'draft', supplier_id: option.supplier_id, lines: [{ offer_id: option.id, packs: item.packs }],
               }, () => setView('purchases'))}>Create draft</button>}
