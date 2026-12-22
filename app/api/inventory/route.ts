@@ -15,6 +15,9 @@ const change = z.discriminatedUnion('action', [
   z.object({ action: z.literal('count'), id: z.uuid(), count: quantity, threshold: quantity,
     expectedAt: z.iso.datetime({ offset: true }).nullable(), note: text(200) }).strict(),
   z.object({ action: z.literal('recipe'), id: z.uuid(), lines: recipe, previous: z.record(z.uuid(), z.number()) }).strict(),
+  z.object({ action: z.literal('waste'), id: z.uuid(), quantity: quantity.refine(value => value > 0),
+    reason: z.enum(['spoiled', 'prep_loss', 'damaged', 'other']),
+    note: z.string().trim().max(200).refine(value => !value.includes('\0')), requestId: z.uuid() }).strict(),
 ])
 
 async function inventoryAdmin() {
@@ -35,7 +38,10 @@ export async function GET() {
   try {
     const actor = await inventoryAdmin()
     const db = await createAdminClient()
-    const { data, error } = await db.rpc('inventory_workspace', { p_actor: actor.id })
+    let { data, error } = await db.rpc('inventory_workspace_with_waste', { p_actor: actor.id })
+    if (error && ['PGRST202', '42883'].includes(error.code)) {
+      ({ data, error } = await db.rpc('inventory_workspace', { p_actor: actor.id }))
+    }
     if (error) throw error
     return NextResponse.json({ data })
   } catch (error) { return inventoryError(error) }
@@ -48,6 +54,13 @@ export async function POST(request: Request) {
     if (!input.success) throw new ApiError('Check the names and amounts. Use up to three decimal places.')
     const value = input.data
     const db = await createAdminClient()
+    if (value.action === 'waste') {
+      const { error } = await db.rpc('record_ingredient_waste', { p_actor: actor.id, p_ingredient: value.id,
+        p_quantity: value.quantity, p_reason: value.reason, p_note: value.note, p_request: value.requestId })
+      if (error && ['PGRST202', '42883'].includes(error.code)) throw new ApiError('Waste logging requires database migration 020.', 503)
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
     const { error } = value.action === 'add' ? await db.rpc('add_raw_ingredient', {
       p_actor: actor.id, p_name: value.name, p_unit: value.unit, p_quantity: value.count, p_threshold: value.threshold,
     }) : value.action === 'count' ? await db.rpc('update_ingredient_stock', {

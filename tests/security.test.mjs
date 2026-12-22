@@ -342,6 +342,18 @@ test('streamed bodies are bounded even without Content-Length',async()=>{
   const body=new ReadableStream({start(c){c.enqueue(new Uint8Array(20));c.close()}})
   await assert.rejects(readBody(new Request('https://rms.test',{method:'POST',body,duplex:'half'}),10),e=>e.status===413)
 })
+
+test('operations status and recovery controls authenticate before any privileged database access',async()=>{
+  const {NextResponse}=nextServer
+  const route=load('app/api/operations/route.ts',{
+    '@/lib/auth/session':{getSession:async()=>null},
+    '@/lib/supabase/server':{createAdminClient:()=>{throw Error('privileged query before authentication')}},
+    '@/lib/api/errors':{apiError:error=>NextResponse.json({error:error.message},{status:error.status||500})},
+  })
+  const request=new Request('https://rms.test/api/operations',{method:'POST',body:JSON.stringify({action:'capture',enabled:false})})
+  assert.equal((await route.GET()).status,401)
+  assert.equal((await route.POST(request)).status,401)
+})
 test('cent calculations match per-line PostgreSQL rounding',()=>{
   const {buildTaxSummary,calculateItemTax}=load('lib/utils/tax.ts')
   assert.equal(calculateItemTax({unit_price:10.05,quantity:1,tax_rate:10}),1.01)

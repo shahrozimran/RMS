@@ -120,6 +120,9 @@ export default function AlertsWorkspace({ admin = false, preview = false, issueI
           {admin && alert.issue_id && <Link className="btn btn-secondary btn-sm" href={helpDeskHref('issues', preview, { issue: alert.issue_id })}>Open issue</Link>}
           {admin && alert.kind === 'check_failed' && <Link className="btn btn-secondary btn-sm" href={helpDeskHref('checks', preview, { status: 'failed' })}>Open checks</Link>}
           {admin && alert.kind === 'low_stock' && <Link className="btn btn-secondary btn-sm" href={preview ? '/preview?view=inventory' : '/admin/inventory'}>Open ingredients</Link>}
+          {['kitchen_ready', 'kitchen_delay'].includes(alert.kind) && <Link className="btn btn-secondary btn-sm" href={preview ? '/preview?view=kitchen' : admin ? '/admin/kitchen' : '/staff/kitchen'}>Open kitchen board</Link>}
+          {['task_assignment','task_coverage'].includes(alert.kind) && !preview && <Link className="btn btn-secondary btn-sm" href={admin ? '/admin/tasks' : '/staff/tasks'}>Open tasks</Link>}
+          {alert.kind==='floor_update' && !preview && <Link className="btn btn-secondary btn-sm" href={admin ? '/admin/floor' : '/staff/floor'}>Open floor service</Link>}
         </div>
       </article>) : <p className="muted">{view === 'sent' ? 'You have not sent any alerts yet.' : 'You have no alerts.'}</p>}</>)}
     </div>

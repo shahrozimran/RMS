@@ -1,0 +1,135 @@
+import { after, before, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { createOperationsDatabase, seedOperationsScenario } from './helpers/operations-database.mjs'
+import { seatingOptions } from '../lib/floor/types.ts'
+
+let db, fixture, tableA, tableB, tableSmall
+const scalar=async(sql,args=[])=>Object.values((await db.query(sql,args)).rows[0])[0]
+const partyAction=(party,action,table=null)=>scalar('select public.floor_party_action($1,$2,$3,$4)',[fixture.waiter,party,action,table])
+const tableStatus=id=>scalar('select status from public.tables where id=$1',[id])
+const floor=()=>scalar('select public.floor_workspace($1)',[fixture.waiter])
+const cleaning=(session,action)=>scalar('select public.floor_clean_action($1,$2,$3)',[fixture.waiter,session,action])
+async function arrive(size, section=null, id=randomUUID()) {
+  await scalar('select public.floor_add_party($1,$2,$3,$4)',[fixture.waiter,id,size,section]);return id
+}
+
+before(async()=>{
+  db=await createOperationsDatabase();fixture=await seedOperationsScenario(db)
+  tableA=await scalar("insert into public.tables(table_number,capacity,section) values('A1',4,'Main room') returning id")
+  tableB=await scalar("insert into public.tables(table_number,capacity,section) values('B1',6,'Patio') returning id")
+  tableSmall=await scalar("insert into public.tables(table_number,capacity,section) values('S1',2,'Main room') returning id")
+})
+after(async()=>{await db?.close()})
+
+test('waitlist retries, seats, holds and no-shows use explicit boundaries',async()=>{
+  const first=await arrive(4,'Main room')
+  const second=await arrive(3)
+  await arrive(4,'Main room',first)
+  await assert.rejects(arrive(5,'Main room',first),/different details/)
+  assert.equal((await floor()).waitlist.filter(item=>item.id===first).length,1)
+  await assert.rejects(partyAction(first,'seat',tableSmall),/not enough seats/)
+  await partyAction(first,'hold',tableA)
+  assert.equal(await tableStatus(tableA),'reserved')
+  await assert.rejects(partyAction(second,'seat',tableA),/no longer available/)
+  await assert.rejects(scalar("select public.mutate_table($1,$2,'free')",[fixture.admin,tableA]),/Release this party hold/)
+  await partyAction(first,'no_show')
+  assert.equal(await tableStatus(tableA),'free')
+  assert.equal(await scalar('select status from public.floor_parties where id=$1',[first]),'no_show')
+  await partyAction(second,'cancel')
+})
+
+test('payment leaves a party seated, departure queues cleaning, and only completion reopens the table',async()=>{
+  await scalar('select public.floor_set_section_owner($1,$2,$3)',[fixture.admin,'Main room',fixture.waiter])
+  const party=await arrive(3,'Main room')
+  await partyAction(party,'seat',tableA)
+  await partyAction(party,'seat',tableA)
+  const session=(await floor()).tables.find(table=>table.id===tableA)
+  assert.equal(session.owner_name,'Fixture Waiter')
+  assert.equal(session.release_by,null)
+  assert.equal(await scalar('select count(*)::int from public.floor_sessions where party_id=$1',[party]),1)
+  const competitor=await arrive(2)
+  await assert.rejects(partyAction(competitor,'seat',tableA),/no longer available/)
+  const order=await scalar('select public.save_order($1,$2::jsonb)',[fixture.waiter,JSON.stringify({order_type:'dine_in',table_id:tableA,
+    items:[{product_id:fixture.burger,quantity:1}]})])
+  await partyAction(party,'service')
+  await assert.rejects(partyAction(party,'depart'),/Close the open orders/)
+  await scalar('select public.settle_order($1,$2,$3::jsonb,null,0)',[fixture.waiter,order.id,JSON.stringify([{method:'cash',amount:order.total,cash_tendered:order.total}])])
+  assert.equal(await tableStatus(tableA),'occupied')
+  const paid=(await floor()).tables.find(table=>table.id===tableA)
+  assert.equal(paid.payment_logged,true)
+  assert.equal(paid.has_open_order,false)
+  await assert.rejects(scalar("select public.mutate_table($1,$2,'free')",[fixture.admin,tableA]),/seated party/)
+  await partyAction(party,'depart')
+  await partyAction(party,'depart')
+  assert.equal(await tableStatus(tableA),'cleaning')
+  await assert.rejects(partyAction(competitor,'seat',tableA),/no longer available/)
+  await assert.rejects(cleaning(session.session_id,'finish'),/Start cleaning first/)
+  const task=await scalar('select cleaning_task_id from public.floor_sessions where id=$1',[session.session_id])
+  assert.equal(await scalar('select status from public.operations_tasks where id=$1',[task]),'queued')
+  await cleaning(session.session_id,'start')
+  const staffTasks=await scalar('select public.staff_available_task_workspace($1)',[fixture.waiter])
+  const work=staffTasks.tasks.find(item=>item.id===task)
+  assert.equal(work.status,'started')
+  await scalar("select public.staff_advance_task($1,$2,$3,'complete')",[fixture.waiter,task,work.version])
+  assert.equal(await tableStatus(tableA),'free')
+  await cleaning(session.session_id,'finish')
+  assert.equal(await scalar("select count(*)::int from public.floor_events where session_id=$1 and kind='released'",[session.session_id]),1)
+  await partyAction(competitor,'cancel')
+})
+
+test('moving a party sends the previous table to cleaning and guarded reads keep QR tokens private',async()=>{
+  const party=await arrive(3)
+  await partyAction(party,'seat',tableA)
+  await partyAction(party,'move',tableB)
+  assert.equal(await tableStatus(tableA),'cleaning')
+  assert.equal(await tableStatus(tableB),'occupied')
+  assert.equal(await scalar('select count(*)::int from public.floor_sessions where party_id=$1 and departed_at is null',[party]),1)
+  const result=await floor()
+  assert.doesNotMatch(JSON.stringify(result),/qr_token|password_hash|customer_phone/)
+  await db.exec('set role authenticated')
+  try { await assert.rejects(floor(),/permission denied/);await assert.rejects(db.query('select * from public.floor_sessions'),/permission denied/) }
+  finally { await db.exec('reset role') }
+})
+
+test('suggestions exclude busy and undersized tables and rank holds, preferred sections and coverage',()=>{
+  const party={id:'p',size:3,preferred_section:'Main room'}
+  const base={status:'free',capacity:4,section:'Patio',section_covered:false}
+  const options=seatingOptions([{...base,id:1},{...base,id:2,section:'Main room'},{...base,id:3,section:'Main room',section_covered:true},
+    {...base,id:4,status:'reserved',held_for:'p'}, {...base,id:5,status:'cleaning'}, {...base,id:6,capacity:2},{...base,id:7,has_open_order:true}],party)
+  assert.deepEqual(options.map(item=>item.id),[4,3,2,1])
+})
+
+test('a pending QR order cannot carry over from a departed guest to the next party',async()=>{
+  const table=await scalar("insert into public.tables(table_number,capacity) values('QR1',2) returning id")
+  const token=await scalar('select qr_token from public.tables where id=$1',[table])
+  const first=await arrive(2)
+  await partyAction(first,'seat',table)
+  const qr=await scalar('select public.submit_qr_order($1,$2,$3::jsonb)',[token,'Guest',JSON.stringify([{product_id:fixture.burger,quantity:1}])])
+  const tableSession=(await floor()).tables.find(item=>item.id===table).session_id
+  await partyAction(first,'depart')
+  await cleaning(tableSession,'start');await cleaning(tableSession,'finish')
+  const next=await arrive(2)
+  await partyAction(next,'seat',table)
+  const count=await scalar('select quantity_available from public.ingredients where id=$1',[fixture.ingredient])
+  await assert.rejects(scalar('select public.process_qr_order($1,$2,true)',[fixture.waiter,qr.id]),/previous table visit/)
+  assert.equal(await scalar('select quantity_available from public.ingredients where id=$1',[fixture.ingredient]),count)
+  assert.equal(await scalar('select status from public.qr_pending_orders where id=$1',[qr.id]),'pending')
+  const fresh=await scalar('select public.submit_qr_order($1,$2,$3::jsonb)',[token,'New guest',JSON.stringify([{product_id:fixture.burger,quantity:1}])])
+  const order=await scalar('select public.process_qr_order($1,$2,true)',[fixture.waiter,fresh.id])
+  assert.equal(order.table_id,table)
+})
+
+test('release estimates require enough completed visits and exclude visits moved mid-service',async()=>{
+  const table=await scalar("insert into public.tables(table_number,capacity) values('EST1',3) returning id")
+  await db.exec(`insert into public.floor_parties(id,size,status,first_seated_at,closed_at)
+    select gen_random_uuid(),2,'departed',now()-make_interval(days=>n),now()-make_interval(days=>n)+interval '50 minutes' from generate_series(1,5) n`)
+  await db.query(`insert into public.floor_sessions(party_id,table_id,table_number,seated_at,departed_at,end_reason,released_at)
+    select id,$1,'EST1',first_seated_at,first_seated_at+interval '50 minutes','departed',first_seated_at+interval '55 minutes'
+    from public.floor_parties where closed_at is not null and first_seated_at<now()-interval '12 hours'`,[table])
+  const party=await arrive(2)
+  await partyAction(party,'seat',table)
+  const result=(await floor()).tables.find(item=>item.id===table)
+  assert.equal(result.turnover_samples,5)
+  assert.ok(Date.parse(result.release_by)-Date.parse(result.seated_at)>=55*60000)
+})

@@ -10,6 +10,8 @@ import { buildTaxSummary } from '@/lib/utils/tax'
 import { PAYMENT_METHODS, type PaymentMethod } from '@/lib/utils/payment-methods'
 import Link from 'next/link'
 import { ArrowLeft, CreditCard } from 'lucide-react'
+import { GuestBills } from '@/components/orders/GuestBills'
+import type { GuestBillResponse, GuestBillState } from '@/lib/api/guest-bills'
 
 interface OrderItem {
   id: string
@@ -44,6 +46,7 @@ export default function StaffBillingPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [guestBills, setGuestBills] = useState<GuestBillState | null>(null)
 
   // Billing flow states
   const [discountCode, setDiscountCode] = useState('')
@@ -80,10 +83,13 @@ export default function StaffBillingPage() {
 
   const fetchOrderDetail = async () => {
     try {
-      const res = await fetch(`/api/orders/${id}`)
+      const [res, bills] = await Promise.all([
+        fetch(`/api/orders/${id}`), apiGet<GuestBillResponse>(`/api/orders/${id}/guest-bills`).catch(() => null),
+      ])
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Failed to load order details')
       setOrder(json.data)
+      setGuestBills(bills?.data ?? null)
     } catch (err: any) {
       setError(err.message)
     } finally {
@@ -251,6 +257,9 @@ export default function StaffBillingPage() {
   return (
     <div className="animate-in responsive-grid-split-380" style={{ minHeight: 'calc(100vh - 100px)' }}>
       <div className="workspace-title billing-heading"><div><span className="eyebrow">A good ending to a great meal</span><h1>Settle the bill.</h1><p>Review the order, apply a discount and collect payment.</p></div><Link className="btn btn-secondary" href={`/staff/orders/${id}`}><ArrowLeft size={14}/>Back to order</Link></div>
+      {guestBills && <div className="guest-bills-section"><GuestBills orderId={id} state={guestBills} items={order.order_items}
+        discountCode={appliedDiscountCode} methods={availableMethods} format={fmt} onChange={setGuestBills} /></div>}
+      {!guestBills?.plan && <>
       {/* Checkout and Payments Panel */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
         {/* Discount Code Form */}
@@ -300,7 +309,7 @@ export default function StaffBillingPage() {
               onClick={() => { setIsSplitPayment(true); setSplitAllocations([]) }}
               style={{ flex: 1 }}
             >
-              Split / Multi Payment
+              Multiple payment methods
             </button>
           </div>
 
@@ -516,6 +525,7 @@ export default function StaffBillingPage() {
           </button>
         </div>
       </div>
+      </>}
     </div>
   )
 }

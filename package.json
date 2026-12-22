@@ -19,6 +19,10 @@
     "agents:worker": "node --env-file-if-exists=.env.local scripts/agent-worker.mjs",
     "agents:once": "node --env-file-if-exists=.env.local scripts/agent-worker.mjs --once",
     "agents:verify": "node --env-file-if-exists=.env.local scripts/verify-agent-provider.mjs",
+    "operations:worker": "node --env-file-if-exists=.env.local scripts/operations-worker.mjs",
+    "operations:once": "node --env-file-if-exists=.env.local scripts/operations-worker.mjs --once",
+    "operations:status": "node --env-file-if-exists=.env.local scripts/operations-status.mjs",
+    "proposal:status": "node scripts/proposal-status.mjs",
     "create-admin": "node --env-file=.env.local scripts/create-admin.mjs"
   },
   "dependencies": {
@@ -43,13 +47,18 @@
     "jsonwebtoken": "^9.0.3",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.24.0",
-    "next": "16.4.4",
-    "papaparse": "^5.5.4",
+    "n3": "^2.13.12",
+    "next": "16.5.3",
+    "papaparse": "^5.7.2",
+    "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",
+    "rdf-validate-shacl": "^0.7.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "recharts": "^3.9.2",
+    "saxes": "^6.0.0",
     "tailwind-merge": "^3.6.0",
+    "yauzl": "^3.4.0",
     "zod": "^4.4.3",
     "zustand": "^5.0.14"
   },
@@ -64,7 +73,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.4.4",
+    "eslint-config-next": "16.5.3",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

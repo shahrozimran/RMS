@@ -1,11 +1,12 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "namespace": "https://rms.example/ontology#",
-  "status": "vocabulary-foundation; live RDF materialization not enabled",
+  "status": "Live SQL snapshot with SHACL validation before publication",
   "entities": {
     "orders": "rms:Order", "order_items": "rms:OrderLine", "products": "rms:MenuItem",
     "ingredients": "rms:Ingredient", "product_ingredients": "rms:RecipeLine",
-    "users": "rms:Employee", "tables": "rms:DiningTable", "agent_recommendations": "rms:Recommendation"
+    "users": "rms:Employee", "kitchen_stations": "rms:KitchenStation",
+    "suppliers": "rms:Supplier", "supplier_offers": "rms:SupplierOffer", "agent_knowledge_documents": "rms:Policy"
   },
   "quantity_contract": {
     "source": "product_ingredients.quantity_used", "unit": "ingredients.unit",

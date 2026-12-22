@@ -6,10 +6,10 @@ const dimensions = 768
 const privacy = { data_collection: 'deny', zdr: true }
 
 export function hasOpenRouterKey() {
-  return Boolean(process.env.OPENROUTER_API_KEY?.trim())
+  return process.env.RMS_OPENROUTER_ENABLED === 'true' && Boolean(process.env.OPENROUTER_API_KEY?.trim())
 }
 
-export function createOpenRouter(key = process.env.OPENROUTER_API_KEY?.trim(), send = fetch) {
+export function createOpenRouter(key = hasOpenRouterKey() ? process.env.OPENROUTER_API_KEY?.trim() : undefined, send = fetch) {
   async function request(endpoint: 'embeddings' | 'chat/completions', body: unknown, signal?: AbortSignal) {
     if (!key) throw new Error('OPENROUTER_KEY_MISSING')
     const timeout = AbortSignal.timeout(12000)

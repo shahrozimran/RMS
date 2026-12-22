@@ -20,8 +20,8 @@ export async function readBody(request: Request, maxBytes = 256 * 1024): Promise
   return result.buffer
 }
 
-export async function readJson(request: Request) {
-  const bytes = await readBody(request)
+export async function readJson(request: Request, maxBytes?: number) {
+  const bytes = await readBody(request, maxBytes)
   let text: string
   try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes) }
   catch { throw new ApiError('Invalid UTF-8 JSON') }

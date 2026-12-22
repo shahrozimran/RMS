@@ -1,6 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  allowedDevOrigins: ['127.0.0.1', 'localhost'],
+  outputFileTracingIncludes: {
+    '/api/agents/documents': ['./lib/operations/document-extractor.mjs', './node_modules/pdfjs-dist/**/*', './node_modules/@napi-rs/canvas*/**/*',
+      './node_modules/papaparse/**/*', './node_modules/yauzl/**/*', './node_modules/saxes/**/*', './node_modules/xmlchars/**/*',
+      './node_modules/buffer-crc32/**/*', './node_modules/pend/**/*', './node_modules/undici/**/*'],
+  },
   images: {
     maximumRedirects: 0,
     remotePatterns: [

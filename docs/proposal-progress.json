@@ -1,0 +1,801 @@
+{
+  "updated": "2026-12-19",
+  "timezone": "Asia/Karachi",
+  "baselineCommit": "5713925",
+  "productionStatus": "Migrations 019–036 were applied and verified on RMS Supabase. Hosted web and permanent worker rollout remains open.",
+  "statusMeaning": {
+    "planned": "Full acceptance not verified; reuse existing working features where present.",
+    "partial_local": "Some foundation evidence exists; full proposal acceptance is still open.",
+    "in_progress": "Phase has open completion gates."
+  },
+  "phases": [
+    {
+      "id": "00",
+      "title": "Baseline and requirement control",
+      "status": "in_progress",
+      "productionVerified": false,
+      "owner": "Codex implementation",
+      "evidence": [
+        "docs/OPERATIONS_FOUNDATION.md",
+        "tests/helpers/operations-database.mjs",
+        "tests/operations.test.mjs",
+        "package-lock.json"
+      ],
+      "openGates": [
+        "Managed staging and backup restoration",
+        "Real PostgreSQL concurrency testing",
+        "Deployed web/worker revision inventory",
+        "Measured restaurant peak workload",
+        "Pre-existing lint remediation"
+      ]
+    },
+    {
+      "id": "01",
+      "title": "Operational events, evidence and measurement foundation",
+      "status": "in_progress",
+      "productionVerified": false,
+      "owner": "Codex implementation",
+      "evidence": [
+        "supabase/migrations/019_operations_foundation.sql",
+        "scripts/operations-worker.mjs",
+        "app/admin/operations/page.tsx",
+        "tests/operations.test.mjs"
+      ],
+      "openGates": [
+        "Supervised hosted worker and matching web deployment",
+        "Domain-specific state producers and lifecycle workflows",
+        "Prediction/decision/outcome record producers",
+        "Full KPI wiring and real PostgreSQL concurrency/recovery checks"
+      ]
+    },
+    {
+      "id": "02",
+      "title": "Recipes, units, stock, waste and costing",
+      "status": "in_progress",
+      "productionVerified": false,
+      "owner": "Codex implementation",
+      "evidence": [
+        "supabase/migrations/020_ingredient_waste.sql",
+        "components/inventory/InventoryWorkspace.tsx",
+        "tests/inventory-phase-two.test.mjs"
+      ],
+      "openGates": [
+        "Versioned variant and modifier recipes",
+        "Prepared cancellation and waste integration with kitchen states",
+        "Ingredient cost history and recipe costs",
+        "Matching hosted web deployment"
+      ]
+    },
+    {
+      "id": "03",
+      "title": "Kitchen operations and scheduling baseline",
+      "status": "in_progress",
+      "productionVerified": false,
+      "owner": "Codex implementation",
+      "evidence": [
+        "supabase/migrations/021_kitchen_board.sql",
+        "supabase/migrations/022_kitchen_scheduling.sql",
+        "supabase/migrations/023_kitchen_preparation_steps.sql",
+        "supabase/migrations/025_kitchen_station_hours.sql",
+        "components/kitchen/KitchenBoard.tsx",
+        "tests/kitchen-board.test.mjs"
+      ],
+      "openGates": [
+        "Remake handling and partial completion within a multi-serving line",
+        "Cook coverage integration, equipment detail and explicit compatible batching",
+        "Hosted database concurrency verification and matching web rollout"
+      ]
+    },
+    {
+      "id": "04",
+      "title": "Staff skills, tasks and allocation",
+      "status": "in_progress",
+      "productionVerified": false,
+      "owner": "Codex implementation",
+      "evidence": ["supabase/migrations/024_staff_tasks.sql", "supabase/migrations/026_staff_availability.sql", "components/team/TeamTasks.tsx", "tests/staff-tasks.test.mjs"],
+      "openGates": ["Section eligibility and recorded break duration in workload reporting", "Handover rules and staff workload reporting", "Hosted concurrency and rollout"]
+    },
+    {
+      "id": "05",
+      "title": "Seating, waitlists, cleaning and turnover",
+      "status": "in_progress",
+      "productionVerified": false,
+      "owner": "Codex implementation",
+      "evidence": [
+        "supabase/migrations/027_floor_service.sql",
+        "components/floor/FloorWorkspace.tsx",
+        "tests/floor-service.test.mjs"
+      ],
+      "openGates": [
+        "Combined tables and moving a party with an open check",
+        "Hosted PostgreSQL concurrent seating and QR confirmation verification",
+        "Matching hosted web deployment"
+      ]
+    },
+    {
+      "id": "06",
+      "title": "Complete POS, billing and order integration",
+      "status": "in_progress",
+      "productionVerified": false,
+      "owner": "Codex implementation",
+      "evidence": ["supabase/migrations/028_guest_bills.sql", "components/orders/GuestBills.tsx", "tests/guest-bills.test.mjs"],
+      "openGates": ["Stock-feasible alternatives and consented preferences", "Hosted checkout concurrency and matching web deployment"]
+    },
+    {
+      "id": "07",
+      "title": "Suppliers and procurement",
+      "status": "in_progress",
+      "productionVerified": false,
+      "owner": "Codex implementation",
+      "evidence": ["supabase/migrations/029_procurement.sql", "components/inventory/ProcurementWorkspace.tsx", "tests/procurement.test.mjs"],
+      "openGates": ["Approved external submission connector", "Expected-date-aware inbound quantity and calibrated demand", "Matching hosted web deployment"]
+    },
+    {
+      "id": "08",
+      "title": "Live ontology, graph projection and SHACL",
+      "status": "in_progress",
+      "productionVerified": false,
+      "owner": "Codex implementation",
+      "evidence": ["supabase/migrations/030_validated_graph.sql", "lib/operations/graph.mjs", "ontology/shapes.ttl", "tests/restaurant-graph.test.mjs"],
+      "openGates": ["Additional operational entities and approved document facts", "Long-run revision retention, hosted worker and application rollout"]
+    },
+    {
+      "id": "09",
+      "title": "Documents, extraction and semantic review",
+      "status": "in_progress",
+      "productionVerified": false,
+      "owner": "Codex implementation",
+      "evidence": ["supabase/migrations/031_document_review.sql", "lib/operations/document-extractor.mjs", "components/agents/DocumentReview.tsx", "tests/document-review.test.mjs"],
+      "openGates": ["Managed malware screening and hosted extraction verification", "Supplier and policy fact mappings and graph integration"]
+    },
+    {
+      "id": "10",
+      "title": "Hybrid retrieval, questions and approved external data",
+      "status": "in_progress",
+      "productionVerified": false,
+      "owner": "Codex implementation",
+      "evidence": ["supabase/migrations/032_question_retrieval.sql", "supabase/migrations/036_graph_question_evidence.sql", "app/api/agents/questions/route.ts", "tests/document-review.test.mjs"],
+      "openGates": ["Ranked source blending and broader query intent coverage", "Approved external connector, question feedback and hosted verification"]
+    },
+    {
+      "id": "11",
+      "title": "Seven agents and structured collaboration",
+      "status": "in_progress",
+      "productionVerified": false,
+      "owner": "Codex implementation",
+      "evidence": ["supabase/migrations/033_agent_handoffs.sql", "components/agents/AgentsWorkspace.tsx", "tests/agent-handoffs.test.mjs"],
+      "openGates": ["Multi-round revision and domain-specific objective and feasibility checks", "Hosted worker and web rollout"]
+    },
+    {
+      "id": "12",
+      "title": "Approvals, execution and action governance",
+      "status": "in_progress",
+      "productionVerified": false,
+      "owner": "Codex implementation",
+      "evidence": ["supabase/migrations/034_action_approvals.sql", "components/agents/ActionApprovals.tsx", "tests/action-approvals.test.mjs"],
+      "openGates": ["Additional guarded executors, plan dependencies and compensation", "Hosted concurrency and web rollout"]
+    },
+    {
+      "id": "13",
+      "title": "Outcomes, learning and KPI reporting",
+      "status": "in_progress",
+      "productionVerified": false,
+      "owner": "Codex implementation",
+      "evidence": ["supabase/migrations/035_operational_outcomes.sql", "components/operations/OutcomeReport.tsx", "tests/demand-outcomes.test.mjs"],
+      "openGates": ["Per-agent prediction and outcome coverage, censored demand and model promotion", "Real history, hosted worker and web rollout"]
+    },
+    {
+      "id": "14",
+      "title": "Mesa digital twin and policy testing",
+      "status": "in_progress",
+      "productionVerified": false,
+      "owner": "Codex implementation",
+      "evidence": ["simulation/restaurant.py", "simulation/test_restaurant.py", "components/operations/SimulationResults.tsx"],
+      "openGates": ["Measured calibration and replay of real operational decisions", "Custom scenario execution and hosted web rollout"]
+    },
+    {
+      "id": "15",
+      "title": "Integration, usability, performance, security and deployment readiness",
+      "status": "in_progress",
+      "productionVerified": false,
+      "owner": "Codex implementation",
+      "evidence": [".github/workflows/verify-rms.yml", "tests/operations.test.mjs", "scripts/smoke-performance.mjs"],
+      "openGates": ["Hosted staging and realistic concurrent load", "Authenticated browser and desktop acceptance, restoration and managed worker"]
+    },
+    {
+      "id": "16",
+      "title": "OpenRouter activation and controlled production pilot",
+      "status": "in_progress",
+      "productionVerified": false,
+      "owner": "Codex implementation",
+      "evidence": ["scripts/verify-agent-provider.mjs", "docs/AGENT_RAG.md"],
+      "openGates": ["Live OpenRouter embeddings and structured seven-role answers passed on synthetic data; staging and production need the verified configuration", "Document embedding coverage and permission/freshness evaluation", "Controlled restaurant pilot and KPI review"]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "P01",
+      "requirement": "POS; dine-in, takeaway and delivery",
+      "phases": "00, 06, 15",
+      "acceptanceEvidenceRequired": "Regression walkthrough and guarded order tests",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "P02",
+      "requirement": "QR self-ordering; digital menu; status",
+      "phases": "00, 06, 15",
+      "acceptanceEvidenceRequired": "Guest-to-staff confirmation scenario",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "P03",
+      "requirement": "Tax; service charges; discounts; payments; receipts",
+      "phases": "00, 06",
+      "acceptanceEvidenceRequired": "Reconciled financial tests and receipts",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "P04",
+      "requirement": "Split billing",
+      "phases": "06",
+      "acceptanceEvidenceRequired": "Item/person/equal split plus partial/mixed tender",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "P05",
+      "requirement": "Kitchen display; preparation tickets; live queues",
+      "phases": "03",
+      "acceptanceEvidenceRequired": "Live station display and printed ticket",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "P06",
+      "requirement": "Table occupancy; seating; waitlist",
+      "phases": "05",
+      "acceptanceEvidenceRequired": "Concurrent seating/waitlist scenario",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "P07",
+      "requirement": "Cleaning workflow; service notifications",
+      "phases": "03-05",
+      "acceptanceEvidenceRequired": "Dispatched/completed tasks and authorized notifications",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "P08",
+      "requirement": "Recipe ingredients; stock movements",
+      "phases": "02",
+      "acceptanceEvidenceRequired": "Shared-ingredient ledger reconciliation",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "P09",
+      "requirement": "Reorder policies; waste logging",
+      "phases": "02, 07",
+      "acceptanceEvidenceRequired": "Waste reasons and reorder parameter tests",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "P10",
+      "requirement": "Supplier catalog; purchasing recommendations",
+      "phases": "07, 11",
+      "acceptanceEvidenceRequired": "Supplier-aware purchase draft",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "P11",
+      "requirement": "Availability control",
+      "phases": "02, 06, 11",
+      "acceptanceEvidenceRequired": "Confirmation shortage guard and clear catalog state",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "P12",
+      "requirement": "Employee roles; shifts; tasks",
+      "phases": "01, 04",
+      "acceptanceEvidenceRequired": "Eligibility and task lifecycle tests",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "P13",
+      "requirement": "Workload; performance metrics",
+      "phases": "04, 13",
+      "acceptanceEvidenceRequired": "Coverage, response and effort dashboard",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "P14",
+      "requirement": "Sales reporting; menu performance",
+      "phases": "06, 11, 13",
+      "acceptanceEvidenceRequired": "Time-window demand/cost/margin report",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "P15",
+      "requirement": "Permissions; alerts; audit trails",
+      "phases": "All phases, 15",
+      "acceptanceEvidenceRequired": "Negative access tests and action audit trace",
+      "status": "partial_local",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": [
+        "docs/OPERATIONS_FOUNDATION.md"
+      ]
+    },
+    {
+      "id": "K01",
+      "requirement": "SQL, uploads and trusted APIs",
+      "phases": "09, 10, 16",
+      "acceptanceEvidenceRequired": "Each configured source proven; unavailable live API remains open",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "K02",
+      "requirement": "Shared restaurant/order/menu/ingredient/recipe/station/staff/table/supplier/policy entities",
+      "phases": "08",
+      "acceptanceEvidenceRequired": "Versioned vocabulary and working mappings",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "K03",
+      "requirement": "Typed relationships and linked live graph",
+      "phases": "08",
+      "acceptanceEvidenceRequired": "Authorized named graph queries after live changes",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "K04",
+      "requirement": "RDF/OWL semantics",
+      "phases": "08",
+      "acceptanceEvidenceRequired": "Documented, tested entailment scope",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "K05",
+      "requirement": "SHACL/business validation",
+      "phases": "02-08",
+      "acceptanceEvidenceRequired": "Invalid snapshot quarantine and transaction guards",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "K06",
+      "requirement": "PDF/DOCX/CSV upload and extraction",
+      "phases": "09",
+      "acceptanceEvidenceRequired": "All formats plus unreadable/scanned-file behavior",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "K07",
+      "requirement": "Extracted structured facts and chunks",
+      "phases": "09",
+      "acceptanceEvidenceRequired": "Source-anchored artifacts and approved fact records",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "K08",
+      "requirement": "Entity resolution; terminology/unit alignment",
+      "phases": "02, 09",
+      "acceptanceEvidenceRequired": "Alias/quantity mapping and ambiguity tests",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "K09",
+      "requirement": "Provenance; citations; timestamps",
+      "phases": "01, 08-10",
+      "acceptanceEvidenceRequired": "SQL, graph and document evidence examples",
+      "status": "partial_local",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": [
+        "docs/OPERATIONS_FOUNDATION.md"
+      ]
+    },
+    {
+      "id": "K10",
+      "requirement": "Confidence; uncertain mapping human review",
+      "phases": "09, 11, 13",
+      "acceptanceEvidenceRequired": "Recorded confidence basis and review decision",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "K11",
+      "requirement": "SQL + graph + vector grounded RAG",
+      "phases": "10, 16",
+      "acceptanceEvidenceRequired": "Real embedding query with all source types",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "K12",
+      "requirement": "Approved API reasoning inputs",
+      "phases": "10, 16",
+      "acceptanceEvidenceRequired": "Contract, authorization, freshness and selected live feed evidence",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "A01",
+      "requirement": "Smart Order Coordination",
+      "phases": "03, 06, 11",
+      "acceptanceEvidenceRequired": "Policy/load/wait/stock-aware priority and alternative",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "A02",
+      "requirement": "Kitchen Scheduling",
+      "phases": "03, 04, 11, 13",
+      "acceptanceEvidenceRequired": "Feasible station/sequence/batch/ETA proposal",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "A03",
+      "requirement": "Predictive Inventory & Procurement",
+      "phases": "02, 07, 11, 13",
+      "acceptanceEvidenceRequired": "Evaluated shortage forecast and supplier-aware draft",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "A04",
+      "requirement": "Dynamic Staff Allocation",
+      "phases": "04, 11, 13",
+      "acceptanceEvidenceRequired": "Skill/shift/fairness/workload allocation and override",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "A05",
+      "requirement": "Table Turnover & Seating",
+      "phases": "05, 11, 13",
+      "acceptanceEvidenceRequired": "Measured release forecast, dispatch and seating",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "A06",
+      "requirement": "Sales & Menu Optimization",
+      "phases": "02, 06, 11, 13",
+      "acceptanceEvidenceRequired": "Margin/demand/availability/preferences-based safe proposal",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "A07",
+      "requirement": "Supervisor/orchestrator",
+      "phases": "11, 12",
+      "acceptanceEvidenceRequired": "Delegated, reconciled, approved coordinated plan",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "A08",
+      "requirement": "Typed A2A task/sender/objective/evidence/confidence/constraints/status",
+      "phases": "01, 11",
+      "acceptanceEvidenceRequired": "Validated durable envelope across all seven roles",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "A09",
+      "requirement": "Fact requests; proposals; infeasibility rejection; escalation",
+      "phases": "11",
+      "acceptanceEvidenceRequired": "Bounded multi-round disagreement scenario",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "A10",
+      "requirement": "Each agent learns from outcomes",
+      "phases": "01, 13",
+      "acceptanceEvidenceRequired": "Agent-relevant outcome links and governed policy/model updates",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "A11",
+      "requirement": "Peak burger example, capture through outcome",
+      "phases": "11-16",
+      "acceptanceEvidenceRequired": "Integrated scenario 1 with real evidence",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "G01",
+      "requirement": "No direct LLM business writes",
+      "phases": "10-12, 15",
+      "acceptanceEvidenceRequired": "Restricted adapter and executor authorization tests",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "G02",
+      "requirement": "Human approvals for purchases/prices/refunds/rejection",
+      "phases": "06, 07, 12",
+      "acceptanceEvidenceRequired": "Version-bound negative/positive execution tests",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "G03",
+      "requirement": "Source-level controls; freshness",
+      "phases": "01, 08-10, 15",
+      "acceptanceEvidenceRequired": "Archived/private/stale-source failure tests",
+      "status": "partial_local",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": [
+        "docs/OPERATIONS_FOUNDATION.md"
+      ]
+    },
+    {
+      "id": "G04",
+      "requirement": "Audit; idempotency; retries; fallback",
+      "phases": "01, 12, 15, 16",
+      "acceptanceEvidenceRequired": "Retry/outage/duplicate-action evidence",
+      "status": "partial_local",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": [
+        "docs/OPERATIONS_FOUNDATION.md"
+      ]
+    },
+    {
+      "id": "L01",
+      "requirement": "Predictions; decisions; approvals; outcomes",
+      "phases": "01, 12, 13",
+      "acceptanceEvidenceRequired": "Complete trace from forecast to measurement",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "L02",
+      "requirement": "Demand and service-time refresh",
+      "phases": "13",
+      "acceptanceEvidenceRequired": "Temporal backtest, versioned refresh and rollback",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "L03",
+      "requirement": "Restaurant digital twin; Mesa",
+      "phases": "14",
+      "acceptanceEvidenceRequired": "Reproducible isolated scenarios and comparisons",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "L04",
+      "requirement": "Test policies before rollout",
+      "phases": "14, 16",
+      "acceptanceEvidenceRequired": "Simulation, staging and pilot promotion record",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "T01",
+      "requirement": "Next.js/TypeScript; Supabase/PostgreSQL",
+      "phases": "00, 15",
+      "acceptanceEvidenceRequired": "Compatible build and staging migration evidence",
+      "status": "partial_local",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": [
+        "docs/OPERATIONS_FOUNDATION.md"
+      ]
+    },
+    {
+      "id": "T02",
+      "requirement": "Object storage; pgvector",
+      "phases": "09, 10, 16",
+      "acceptanceEvidenceRequired": "Private original upload and real embedding retrieval",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "T03",
+      "requirement": "Graph query service",
+      "phases": "08, 15",
+      "acceptanceEvidenceRequired": "Private health, rebuild and named query tests",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "T04",
+      "requirement": "Event-driven worker; queue; A2A contracts",
+      "phases": "01, 11, 15",
+      "acceptanceEvidenceRequired": "Managed processes, replay and durable messages",
+      "status": "partial_local",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": [
+        "docs/OPERATIONS_FOUNDATION.md"
+      ]
+    },
+    {
+      "id": "E01",
+      "requirement": "Acceptance latency",
+      "phases": "01, 13, 16",
+      "acceptanceEvidenceRequired": "Defined/observed metric with baseline",
+      "status": "partial_local",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": [
+        "docs/OPERATIONS_FOUNDATION.md"
+      ]
+    },
+    {
+      "id": "E02",
+      "requirement": "Mean/P90 preparation",
+      "phases": "03, 13, 16",
+      "acceptanceEvidenceRequired": "Timestamp-based distribution",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "E03",
+      "requirement": "Stockout rate; ingredient waste",
+      "phases": "02, 13, 16",
+      "acceptanceEvidenceRequired": "Defined numerator/denominator and cost/quantity data",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "E04",
+      "requirement": "Task response; table turnover",
+      "phases": "04, 05, 13, 16",
+      "acceptanceEvidenceRequired": "Actual event-based metrics",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "E05",
+      "requirement": "Forecast error",
+      "phases": "13, 16",
+      "acceptanceEvidenceRequired": "Time-separated baseline comparison",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "E06",
+      "requirement": "Accepted recommendations; override rate",
+      "phases": "12, 13, 16",
+      "acceptanceEvidenceRequired": "Review/approval/execution distinctions and reasons",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    },
+    {
+      "id": "E07",
+      "requirement": "Baselines and controlled pilots",
+      "phases": "13, 14, 16",
+      "acceptanceEvidenceRequired": "Confounders, sample limits and actual outcome report",
+      "status": "planned",
+      "owner": "Codex implementation",
+      "productionVerified": false,
+      "evidence": []
+    }
+  ]
+}

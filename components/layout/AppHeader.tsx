@@ -11,14 +11,18 @@ const destinations = [
   { name: 'Dashboard', description: 'Your restaurant at a glance', href: '/admin/dashboard' },
   { name: 'Point of sale', description: 'Take a new order', href: '/admin/pos' },
   { name: 'Orders', description: 'Transactions and order history', href: '/admin/orders' },
+  { name: 'Kitchen board', description: 'Preparation queues and ready dishes', href: '/admin/kitchen' },
   { name: 'Menu', description: 'Dishes, pricing and availability', href: '/admin/menu' },
   { name: 'Ingredients', description: 'Stock on hand, recipes and how many dishes you can make', href: '/admin/inventory' },
   { name: 'Team', description: 'People and permissions', href: '/admin/staff' },
+  { name: 'Team tasks', description: 'Assign work and view coverage', href: '/admin/tasks' },
   { name: 'Tables', description: 'Floor plan and QR codes', href: '/admin/tables' },
+  { name: 'Floor service', description: 'Seat parties and clean tables', href: '/admin/floor' },
   { name: 'Reports', description: 'Sales and performance', href: '/admin/reports' },
   ...(Object.keys(helpDeskPages) as HelpDeskPage[]).map(page => ({ name: helpDeskPages[page].label,
     description: helpDeskPages[page].description, href: helpDeskHref(page), previewHref: helpDeskHref(page, true) })),
   { name: 'Activity', description: 'Your operational audit trail', href: '/admin/activity' },
+  { name: 'System status', description: 'Saved changes and background processing', href: '/admin/operations' },
   { name: 'Settings', description: 'Make the workspace yours', href: '/admin/settings' },
 ]
 
