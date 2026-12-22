@@ -95,8 +95,8 @@
       "status": "in_progress",
       "productionVerified": false,
       "owner": "Codex implementation",
-      "evidence": ["supabase/migrations/024_staff_tasks.sql", "supabase/migrations/026_staff_availability.sql", "components/team/TeamTasks.tsx", "tests/staff-tasks.test.mjs"],
-      "openGates": ["Section eligibility and recorded break duration in workload reporting", "Handover rules and staff workload reporting", "Hosted concurrency and rollout"]
+      "evidence": ["supabase/migrations/024_staff_tasks.sql", "supabase/migrations/026_staff_availability.sql", "supabase/migrations/043_staff_workload.sql", "components/team/TeamTasks.tsx", "tests/staff-tasks.test.mjs"],
+      "openGates": ["Section eligibility and safe handover of started tasks", "Historical workload and fairness evaluation", "Hosted concurrency and rollout"]
     },
     {
       "id": "05",

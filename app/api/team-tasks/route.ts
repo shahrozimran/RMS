@@ -31,7 +31,8 @@ export async function GET() {
     const user = await signedIn()
     const db = await createAdminClient()
     const actor = { p_actor: user.id }
-    let { data, error } = await db.rpc('staff_available_task_workspace', actor)
+    let { data, error } = await db.rpc('staff_workload_workspace', actor)
+    if (missingMigration(error?.code)) ({ data,error }=await db.rpc('staff_available_task_workspace',actor))
     if (missingMigration(error?.code)) ({ data,error }=await db.rpc('staff_task_workspace',actor))
     if (missingMigration(error?.code)) return NextResponse.json({ installed: false, data: null })
     if (error) throw error
