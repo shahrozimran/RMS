@@ -14,7 +14,7 @@ type Member = { id: string; name: string; role: string; task_limit: number; acti
   qualifications: string[]; open_minutes?: number; shift_seconds?: number | null; break_seconds?: number | null }
 type Handover = { task_id: string; task_version: number; title: string; notes: string; proposed_owner: string }
 type Workspace = { admin:boolean; breaks?:boolean; on_shift?:boolean; on_break?:boolean; workload?:boolean; supports_handovers?: boolean;
-  handovers?: Handover[]; tasks:Task[]; team:Member[]; stations:{ id:string;name:string }[] }
+  supports_handover_withdrawal?: boolean; handovers?: Handover[]; tasks:Task[]; team:Member[]; stations:{ id:string;name:string }[] }
 
 const sampleTeam: Workspace = {
   admin:true,breaks:true,
@@ -94,7 +94,8 @@ export default function TeamTasks({ preview = false }: { preview?: boolean }) {
       {!!data.handovers?.length && <section className="panel"><div className="panel-heading"><h2>Pending handovers</h2></div>
         <div className="kitchen-ticket-list">{data.handovers.map(handover => <article key={handover.task_id} className="kitchen-ticket">
           <h3>{handover.title}</h3><p>{handover.notes}</p>
-          {data.admin ? <p>Waiting for {handover.proposed_owner}</p> : <button type="button" className="btn btn-primary"
+          {data.admin ? <><p>Waiting for {handover.proposed_owner}</p>{data.supports_handover_withdrawal && <button type="button" className="btn btn-secondary"
+            disabled={busy} onClick={() => void submit({ type: 'withdraw_handover', id: handover.task_id, version: handover.task_version })}>Withdraw handover</button>}</> : <button type="button" className="btn btn-primary"
             disabled={busy || !data.on_shift || data.on_break} onClick={() => void submit({ type: 'take_over', id: handover.task_id, version: handover.task_version })}>Accept handover</button>}
         </article>)}</div>
       </section>}

@@ -19,6 +19,7 @@ const commands = z.discriminatedUnion('type', [
   z.object({ type:z.literal('break'),onBreak:z.boolean() }).strict(),
   z.object({ type: z.literal('handover'), id: z.uuid(), version, staff: z.uuid(), notes: text(200).refine(value => value.length >= 3) }).strict(),
   z.object({ type: z.literal('take_over'), id: z.uuid(), version }).strict(),
+  z.object({ type: z.literal('withdraw_handover'), id: z.uuid(), version }).strict(),
 ])
 const missingMigration = (code?: string) => code === 'PGRST202' || code === '42883'
 
@@ -65,6 +66,7 @@ export async function POST(request: Request) {
       case 'break': result = await db.rpc('staff_set_task_break',{ ...actor,p_on_break:input.onBreak }); break
       case 'handover': result = await db.rpc('staff_handover_task', { ...actor, p_task: input.id, p_version: input.version, p_recipient: input.staff, p_notes: input.notes }); break
       case 'take_over': result = await db.rpc('staff_handover_task', { ...actor, p_task: input.id, p_version: input.version, p_recipient: null, p_notes: null }); break
+      case 'withdraw_handover': result = await db.rpc('staff_withdraw_handover', { ...actor, p_task: input.id, p_version: input.version }); break
     }
     if (missingMigration(result.error?.code)) throw new ApiError('Team tasks are waiting for database setup.',503)
     if (result.error) throw result.error
