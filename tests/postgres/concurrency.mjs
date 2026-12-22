@@ -85,5 +85,22 @@ try {
   }
   await scalar(pool, "SELECT public.floor_party_action($1,$2,'move',$3)", [actor, waiting[0], target])
   assert.equal(await scalar(pool, 'SELECT table_id FROM public.orders WHERE id=$1', [transfer.id]), target)
-  console.log('Native PostgreSQL verified shared stock, checkout races, concurrent seating and open-check transfer locking.')
+
+  // Two staff screens may confirm the same QR request. Check the transaction
+  // boundary and stock ledger, including the second request after the lock clears.
+  const qrTable = await scalar(pool, "INSERT INTO public.tables(table_number,capacity) VALUES('Native QR',4) RETURNING id")
+  const qrToken = await scalar(pool, 'SELECT qr_token FROM public.tables WHERE id=$1', [qrTable])
+  const qrDish = await scalar(pool, "INSERT INTO public.products(name,base_price) VALUES('QR stock fixture',5) RETURNING id")
+  const qrStock = await scalar(pool, "INSERT INTO public.ingredients(name,unit,quantity_available) VALUES('QR verification buns','pcs',3) RETURNING id")
+  await pool.query('INSERT INTO public.product_ingredients(product_id,ingredient_id,quantity_used) VALUES($1,$2,1)', [qrDish,qrStock])
+  const qrParty = randomUUID()
+  await pool.query('SELECT public.floor_add_party($1,$2,2,null)', [actor,qrParty])
+  await pool.query("SELECT public.floor_party_action($1,$2,'seat',$3)", [actor,qrParty,qrTable])
+  const qr = await scalar(pool, "SELECT public.submit_qr_order($1,'Verification guest',$2)", [qrToken,JSON.stringify([{product_id:qrDish,quantity:1}])])
+  const confirmed = await compete('SELECT public.process_qr_order($1,$2,true)', [actor,qr.id], [actor,qr.id], /already processed/)
+  assert.equal(confirmed.table_id,qrTable)
+  assert.equal(await scalar(pool, 'SELECT confirmed_order_id FROM public.qr_pending_orders WHERE id=$1', [qr.id]),confirmed.id)
+  assert.equal(Number(await scalar(pool, 'SELECT quantity_available FROM public.ingredients WHERE id=$1', [qrStock])),2)
+  assert.equal(await scalar(pool, "SELECT count(*)::int FROM public.stock_transactions WHERE reference_id=$1 AND type='deduction'", [confirmed.id]),1)
+  console.log('Native PostgreSQL verified shared stock, checkout races, concurrent seating, open-check transfers and duplicate QR confirmation.')
 } finally { await pool.end() }
