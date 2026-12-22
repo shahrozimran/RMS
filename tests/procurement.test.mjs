@@ -30,6 +30,13 @@ test('reorder suggestions account for lead days, minimum packs and outstanding d
   await draft(4, purchase)
   await change({ action: 'approve', purchase_id: purchase })
   assert.equal((await workspace()).suggestions.some(row => row.offer_id === offer), false)
+  for (const date of ['current_date+4', 'current_date-1', 'NULL']) {
+    await db.query(`update public.purchase_orders set expected_on=${date} where id=$1`, [purchase])
+    const late = (await workspace()).suggestions.find(row => row.offer_id === offer)
+    assert.equal(late.inbound, 0)
+    assert.equal(late.inbound_unconfirmed, 2000)
+    assert.equal(late.packs, 4)
+  }
   await change({ action: 'cancel', purchase_id: purchase, note: 'Supplier cancelled this delivery' })
   assert.equal((await workspace()).suggestions.find(row => row.offer_id === offer).inbound, 0)
 })
@@ -68,4 +75,12 @@ test('recipe estimates require recent purchase prices in the restaurant currency
   const foreign = await costs()
   assert.equal(foreign.recipes.find(row => row.id === fixture.pizza).missing, 1)
   assert.equal(foreign.purchases[0].currency, 'EUR')
+})
+
+test('purchasing suggestions with unknown supplier lead times do not recommend pack counts', async () => {
+  await db.query('update public.ingredients set quantity_available=200 where id=$1', [fixture.ingredient])
+  await db.query('update public.supplier_offers set lead_days=null where id=$1', [offer])
+  const row = (await workspace()).suggestions.find(item => item.offer_id === offer)
+  assert.equal(row.lead_days, null)
+  assert.equal(row.packs, null)
 })
