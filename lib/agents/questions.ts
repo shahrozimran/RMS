@@ -19,6 +19,8 @@ export const questionSource = z.object({
   id: z.string().min(1).max(40), kind: z.enum(['live', 'document']),
   title: z.string().max(160), excerpt: z.string().max(2200),
   documentId: z.uuid().optional(), chunk: z.number().int().positive().optional(),
+  anchor: z.string().max(120).optional(), library: z.literal('review').optional(),
+  version: z.number().int().positive().optional(), observedAt: z.string().datetime({ offset: true }).optional(),
 }).strict()
 
 type Answer = Pick<QuestionEntry, 'status' | 'answer' | 'sources' | 'model'>

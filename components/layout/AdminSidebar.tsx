@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { Activity, ArrowUpRight, BarChart3, Bell, BookOpen, Bot, Boxes, ChevronDown, CircleAlert, Clock3, LayoutDashboard, LogOut, Menu, MessageCircle, Settings2, ShieldCheck, Store, TableProperties, Users, UtensilsCrossed, X, ClipboardList, Monitor } from 'lucide-react'
+import { Activity, ArrowUpRight, BarChart3, Bell, BookOpen, Bot, Boxes, ChefHat, ChevronDown, CircleAlert, Clock3, LayoutDashboard, LogOut, Menu, MessageCircle, Settings2, ShieldCheck, Store, TableProperties, Users, UtensilsCrossed, X, ClipboardList, Monitor } from 'lucide-react'
 import Brand from '@/components/ui/Brand'
 import { helpDeskHref, helpDeskPages, helpDeskPreviewPage } from '@/lib/agents/help-desk'
 
@@ -16,13 +16,18 @@ export const ADMIN_NAV = [
   { href: '/admin/dashboard', label: 'Overview', key: 'dashboard', Icon: LayoutDashboard },
   { href: '/admin/pos', label: 'Point of sale', key: 'pos', Icon: Monitor },
   { href: '/admin/orders', label: 'Orders', key: 'orders', Icon: ClipboardList, Monitor },
+  { href: '/admin/kitchen', label: 'Kitchen board', key: 'kitchen', Icon: ChefHat },
   { href: '/admin/menu', label: 'Menu management', key: 'menu', Icon: UtensilsCrossed },
   { href: '/admin/inventory', label: 'Ingredients', key: 'inventory', Icon: Boxes },
+  { href: '/admin/purchases', label: 'Purchases', key: 'purchases', Icon: ClipboardList },
   { href: '/admin/tables', label: 'Tables & floor', key: 'tables', Icon: TableProperties },
+  { href: '/admin/floor', label: 'Floor service', key: 'floor', Icon: TableProperties },
   { href: '/admin/staff', label: 'Team members', key: 'team', Icon: Users },
+  { href: '/admin/tasks', label: 'Team tasks', key: 'tasks', Icon: ClipboardList },
   { href: '/admin/reports', label: 'Sales reports', key: 'reports', Icon: BarChart3 },
   { href: '/admin/intelligence', label: 'Help desk', key: 'intelligence', Icon: Bot },
   { href: '/admin/activity', label: 'Activity log', key: 'activity', Icon: Activity },
+  { href: '/admin/operations', label: 'System status', key: 'operations', Icon: ShieldCheck },
   { href: '/admin/settings', label: 'Settings', key: 'settings', Icon: Settings2 },
 ]
 export default function AdminSidebar({ user, previewView }: { user: { name: string; role: string }; previewView?: string }) {
@@ -51,8 +56,8 @@ export default function AdminSidebar({ user, previewView }: { user: { name: stri
       <nav aria-label="Restaurant management"><div className="nav-section-label">Restaurant</div>{ADMIN_NAV.map(({ href,label,key,Icon },index) => {
         const active = previewView ? previewView === key : key === 'intelligence' ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)
         return <div key={href}>{key === 'team' && <div className="nav-section-label" style={{ marginTop:25 }}>Management</div>}
-          <Link href={previewView ? `/preview?view=${key}` : href} className={`app-nav-link ${active ? 'active' : ''}`} title={label} aria-current={active ? 'page' : undefined} onClick={() => setOpen(false)}>
-            <Icon size={17} strokeWidth={1.7}/><span className="nav-label">{label}</span>{index === 0 && <ArrowUpRight size={12}/>}</Link>
+          {(!previewView || key !== 'purchases') && <Link href={previewView ? `/preview?view=${key}` : href} className={`app-nav-link ${active ? 'active' : ''}`} title={label} aria-current={active ? 'page' : undefined} onClick={() => setOpen(false)}>
+            <Icon size={17} strokeWidth={1.7}/><span className="nav-label">{label}</span>{index === 0 && <ArrowUpRight size={12}/>}</Link>}
           {key === 'intelligence' && inHelpDesk && <div className="help-desk-subnav">{helpLinks.map(({ page, Icon: PageIcon }) => {
             const selected = previewView ? page === previewHelpPage : pathname === helpDeskHref(page)
             return <Link key={page} href={helpDeskHref(page, Boolean(previewView))} className={`app-nav-link ${selected ? 'active' : ''}`}

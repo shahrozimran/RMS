@@ -56,6 +56,10 @@ export type Citation = {
   excerpt: string
   documentId?: string
   chunk?: number
+  anchor?: string
+  library?: 'review'
+  version?: number
+  observedAt?: string
 }
 export type AiReview = {
   status: 'completed'

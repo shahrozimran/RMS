@@ -9,6 +9,7 @@ import AppHeader from '@/components/layout/AppHeader'
 import EmptyState from '@/components/ui/EmptyState'
 import WorkspaceLoading from '@/components/ui/WorkspaceLoading'
 import { agentDemo } from '@/lib/agents/demo'
+import { operationsDemo } from '@/lib/operations/demo'
 import { helpDeskPages, helpDeskPreviewPage } from '@/lib/agents/help-desk'
 import HelpDeskFrame from '@/components/agents/HelpDeskFrame'
 import { previewCatalog as catalog, previewDashboard, previewOrders, previewTeam } from '@/lib/preview/data'
@@ -25,9 +26,13 @@ const AskWorkspace = dynamic(() => import('@/components/agents/AskWorkspace'), {
 const AlertsWorkspace = dynamic(() => import('@/components/agents/AlertsWorkspace'), { loading })
 const KnowledgeLibrary = dynamic(() => import('@/components/agents/KnowledgeLibrary'), { loading })
 const InventoryWorkspace = dynamic(() => import('@/components/inventory/InventoryWorkspace'), { loading })
+const OperationsWorkspace = dynamic(() => import('@/components/operations/OperationsWorkspace'), { loading })
+const KitchenBoard = dynamic(() => import('@/components/kitchen/KitchenBoard'), { loading })
+const TeamTasks = dynamic(() => import('@/components/team/TeamTasks'), { loading })
+const FloorWorkspace = dynamic(() => import('@/components/floor/FloorWorkspace'), { loading })
 const RevenueChart = dynamic(() => import('@/components/preview/RevenueChart'), { loading })
 const fmt=(n:number)=>formatCurrency(n,catalog.settings.currency)
-const titles:Record<string,string>={dashboard:'Overview',menu:'Menu management',pos:'Point of sale',customer:'Guest menu',tables:'Tables & floor',team:'Team members',orders:'Orders',reports:'Sales reports',activity:'Activity log',settings:'Settings',intelligence:'Intelligence',inventory:'Ingredients'}
+const titles:Record<string,string>={dashboard:'Overview',menu:'Menu management',pos:'Point of sale',customer:'Guest menu',tables:'Tables & floor',team:'Team members',orders:'Orders',reports:'Sales reports',activity:'Activity log',settings:'Settings',intelligence:'Intelligence',inventory:'Ingredients',operations:'System status',kitchen:'Kitchen board',tasks:'Team tasks',floor:'Floor service'}
 const activities=[{name:'Menu availability updated',detail:'Vanilla ice cream marked as sold out',by:'Amelia James',time:'2 minutes ago',Icon:UtensilsCrossed},{name:'Payment completed',detail:'Order #10482D · cash payment received',by:'Oliver Chen',time:'8 minutes ago',Icon:CreditCard},{name:'New order created',detail:'Table 03 · 3 items sent to the kitchen',by:'Sofia Ahmed',time:'12 minutes ago',Icon:ClipboardList},{name:'Table status updated',detail:'Table 07 is being prepared for the next guest',by:'Sofia Ahmed',time:'18 minutes ago',Icon:TableProperties},{name:'Team member signed in',detail:'Morning service is ready to begin',by:'Oliver Chen',time:'32 minutes ago',Icon:ShieldCheck}]
 export default function PreviewWorkspace({view,issue,checkFilter='waiting'}:{view:string;issue?:string;checkFilter?:'waiting'|'failed'|'all'}){
  const [toast,setToast]=useState('')
@@ -35,7 +40,7 @@ export default function PreviewWorkspace({view,issue,checkFilter='waiting'}:{vie
  const notify=(message:string)=>{if(timer.current)clearTimeout(timer.current);setToast(message);timer.current=setTimeout(()=>setToast(''),5500)}
  const sampleSubmit=async()=>{notify('Preview order received. Sample data only — no restaurant records changed.')}
  const helpPage = helpDeskPreviewPage(view)
- const helpContent = view === 'inventory' ? <InventoryWorkspace preview/> : helpPage === 'ask' ? <AskWorkspace preview/> : helpPage === 'alerts' ? <AlertsWorkspace admin preview issueId={issue}/>
+ const helpContent = view === 'floor' ? <FloorWorkspace preview/> : view === 'tasks' ? <TeamTasks preview/> : view === 'kitchen' ? <KitchenBoard preview/> : view === 'operations' ? <OperationsWorkspace initial={operationsDemo} preview/> : view === 'inventory' ? <InventoryWorkspace preview/> : helpPage === 'ask' ? <AskWorkspace preview/> : helpPage === 'alerts' ? <AlertsWorkspace admin preview issueId={issue}/>
   : helpPage === 'knowledge' ? <HelpDeskFrame page="knowledge" preview><KnowledgeLibrary preview/></HelpDeskFrame>
   : helpPage ? <AgentsWorkspace initial={agentDemo} preview page={helpPage} checkFilter={checkFilter} focusedIssue={agentDemo.recommendations.find(item=>item.id===issue)}/> : null
  const banner=<div className="preview-banner"><span className="preview-label"><CircleDot size={11}/>Design preview · sample data</span><div><Link href="/preview?view=pos">Point of sale</Link><Link href="/preview?view=customer">Guest menu</Link><a href="/login">Sign in<ArrowUpRight size={10}/></a></div></div>

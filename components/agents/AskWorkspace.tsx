@@ -89,7 +89,8 @@ export default function AskWorkspace({ preview = false }: { preview?: boolean })
       <div className="help-desk-body help-desk-list">{entries.length ? entries.map(entry => <article key={entry.id} className="intel-finding help-desk-answer">
         <h3>{entry.question}</h3><p>{entry.answer || 'This question is still being checked. If it does not finish, ask again.'}</p>
         <small><LocalDateTime value={entry.created_at} mode="date"/> · <LocalDateTime value={entry.created_at}/> · {preview ? 'Sample answer' : entry.model ? 'AI answer' : entry.status === 'answered' ? 'From saved sources' : entry.status === 'pending' ? 'Waiting for answer' : 'Lookup result'}</small>
-        {entry.sources.length > 0 && <details><summary>Where this came from ({entry.sources.length})</summary><ul>{entry.sources.map(source => <li key={source.id}><strong>{source.title}</strong><p>{source.excerpt}</p></li>)}</ul></details>}
+        {entry.sources.length > 0 && <details><summary>Where this came from ({entry.sources.length})</summary><ul>{entry.sources.map(source => <li key={source.id}><strong>{source.title}</strong>
+          {source.anchor && <small> · {source.anchor}{source.version ? ` · Version ${source.version}` : ''}</small>}<p>{source.excerpt}</p></li>)}</ul></details>}
       </article>) : <p className="muted">Your first question will appear here.</p>}</div>
     </section>
   </HelpDeskFrame>

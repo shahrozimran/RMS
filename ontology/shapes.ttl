@@ -14,3 +14,10 @@ rms:RecommendationShape a sh:NodeShape ; sh:targetClass rms:Recommendation ;
 rms:EvidenceShape a sh:NodeShape ; sh:targetClass rms:Evidence ;
  sh:property [ sh:path rms:observedAt ; sh:datatype xsd:dateTime ; sh:minCount 1 ; sh:maxCount 1 ] ;
  sh:property [ sh:path rms:sourceRecord ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+rms:RecipeShape a sh:NodeShape ; sh:targetClass rms:Recipe ;
+ sh:property [ sh:path rms:recipeLine ; sh:class rms:RecipeLine ; sh:minCount 1 ] .
+rms:IngredientShape a sh:NodeShape ; sh:targetClass rms:Ingredient ;
+ sh:property [ sh:path rms:canonicalUnit ; sh:in ("g" "kg" "mL" "L" "pcs" "ml" "l" "oz" "lb" "cups" "pieces" "units") ; sh:minCount 1 ; sh:maxCount 1 ] .
+rms:SupplierOfferShape a sh:NodeShape ; sh:targetClass rms:SupplierOffer ;
+ sh:property [ sh:path rms:offeredIngredient ; sh:class rms:Ingredient ; sh:minCount 1 ; sh:maxCount 1 ] .

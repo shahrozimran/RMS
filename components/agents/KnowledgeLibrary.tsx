@@ -5,6 +5,7 @@ import { Archive, BookOpen, FileText, LoaderCircle, Plus, ShieldCheck } from 'lu
 import { agentCatalog } from '@/lib/agents/catalog'
 import type { KnowledgeDocument, KnowledgeState } from '@/lib/agents/rag-contracts'
 import LocalDateTime from '@/components/ui/LocalDateTime'
+import { DocumentReview } from './DocumentReview'
 
 const sampleState: KnowledgeState = {
   installed: true, keyConfigured: true, enabled: true, usedToday: 1, dailyLimit: 30,
@@ -78,7 +79,7 @@ export default function KnowledgeLibrary({ preview }: { preview: boolean }) {
     finally { setBusy(false) }
   }
 
-  return <div className="knowledge-library">
+  return <>{!preview && <DocumentReview />}<div className="knowledge-library">
     <section className="panel">
       <div className="panel-heading"><div><span className="eyebrow">Reference library</span><h2>Give the agents your playbook</h2>
         <p>Add SOPs, training guides and operating policies. Each specialist retrieves excerpts relevant to its role.</p></div><BookOpen size={21} /></div>
@@ -127,5 +128,5 @@ export default function KnowledgeLibrary({ preview }: { preview: boolean }) {
         </article>) : <p className="muted">Sources appear here after indexing.</p>}
       </div>
     </aside>
-  </div>
+  </div></>
 }

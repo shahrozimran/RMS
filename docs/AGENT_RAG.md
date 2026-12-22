@@ -17,7 +17,7 @@ Other preview views include `?view=pos`, `?view=dashboard`, `?view=menu` and `?v
 ## Enable live reviews
 
 1. Apply `supabase/migrations/015_agent_rag.sql` in Supabase after migration 014. It installs pgvector, private knowledge tables and the AI review RPCs. It starts AI reviews paused.
-2. Set the server-only `OPENROUTER_API_KEY` in `.env.local` for development. For a hosted deployment, set it on the web server and the separate worker host. Use `npm run agents:verify` to test the provider with synthetic facts and no database writes. This makes real, small billable model requests.
+2. During final-phase provider activation, set server-only `OPENROUTER_API_KEY` and `RMS_OPENROUTER_ENABLED=true` in `.env.local` for development. For a hosted deployment, set both on the web server and the separate worker host. Until then keep the enable flag absent or false. Use `npm run agents:verify` to test the provider with synthetic facts and no database writes. This makes real, small billable model requests.
 3. Deploy the application and start `npm run agents:worker` on a managed Node.js 24 host with the existing Supabase server credentials. `npm run agents:once` processes one available job. Use the worker logs to check completions and fixed error codes.
 4. Sign in as an administrator, open **Intelligence → Knowledge library** and index a UTF-8 text or Markdown policy. Choose a retrieval scope and approve sending the policy to OpenRouter. Excerpts cited by one role can appear in its downstream handoffs. Convert PDF policies to text before importing them.
 5. Enable AI reviews in the library. In **Review desk**, enable order reviews and choose **Review open orders**. The worker also picks up supported order and stock changes while order reviews are enabled.

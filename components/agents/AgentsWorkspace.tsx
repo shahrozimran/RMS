@@ -10,6 +10,8 @@ import LocalDateTime from '@/components/ui/LocalDateTime'
 import { pollVisible } from '@/lib/utils/poll'
 import AiReviewPanel from './AiReviewPanel'
 import HelpDeskFrame from './HelpDeskFrame'
+import { agentCatalog } from '@/lib/agents/catalog'
+import { ActionApprovals } from './ActionApprovals'
 
 const issueLabels = { open: 'Needs review', acknowledged: 'Checked', dismissed: 'Dismissed', stale: 'Out of date', all: 'All issues' }
 const checkLabels: Record<string, string> = { pending: 'Waiting', processing: 'Checking now', completed: 'Finished', dead: 'Needs another try' }
@@ -17,11 +19,12 @@ const orderRef = (id: string) => `#${id.slice(-6).toUpperCase()}`
 
 function ReviewDetails({ run, preview }: { run: Run; preview: boolean }) {
   const [review, setReview] = useState<AiReview | null | undefined>(run.ai_review ?? (preview ? null : undefined))
+  const [handoffs, setHandoffs] = useState<{ id: string; sender: string; kind: string; objective: string }[] | null>(preview ? [] : null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
   async function load() {
-    if (review !== undefined || loading) return
+    if (handoffs !== null || loading) return
     setLoading(true)
     setError('')
     try {
@@ -29,6 +32,7 @@ function ReviewDetails({ run, preview }: { run: Run; preview: boolean }) {
       const result = await response.json()
       if (!response.ok) throw new Error('Could not open this review.')
       setReview(result.data)
+      setHandoffs(result.handoffs ?? [])
     } catch { setError('Could not open this review. Close and reopen it to try again.') }
     finally { setLoading(false) }
   }
@@ -39,6 +43,8 @@ function ReviewDetails({ run, preview }: { run: Run; preview: boolean }) {
     {loading && <p role="status">Opening review…</p>}
     {error && <p role="alert">{error}</p>}
     {review && <AiReviewPanel review={review} orderId={run.order_id} preview={preview} />}
+    {Boolean(handoffs?.length) && <details><summary>Team handoffs</summary><ol>{handoffs?.map(handoff => <li key={handoff.id}>
+      <strong>{agentCatalog.find(agent => agent.id === handoff.sender)?.name ?? handoff.sender}</strong> · {handoff.objective}</li>)}</ol></details>}
     <div className="intel-messages">{run.messages.map((message, index) => <div key={`${message.sender}:${index}`}>
       <span className="eyebrow">{message.sender === 'supervisor' ? 'Final check' : `${message.sender} check`}</span><strong>{message.objective}</strong>
       <ul>{message.evidence.length ? message.evidence.map((item, i) => <li key={i}>{item.label} · {item.value}</li>) : message.constraints.map(item => <li key={item}>{item}</li>)}</ul>
@@ -178,6 +184,7 @@ export default function AgentsWorkspace({ initial, preview = false, page = 'over
       </article>) : <p className="intel-empty">There are no orders in this list.</p>}</div>
     </section>}
 
+    {page === 'reviews' && !preview && <ActionApprovals />}
     {page === 'reviews' && <section className="panel intel-runs"><div className="panel-heading"><div><h2>Completed reviews</h2><p>Choose an order to read its review. The latest 20 are shown here.</p></div></div>
       {data.runs.length ? data.runs.map(run => <ReviewDetails run={run} preview={preview} key={run.id}/>) : <p className="intel-empty">Completed reviews will appear here.</p>}
     </section>}

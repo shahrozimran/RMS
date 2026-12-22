@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { ClipboardList, LayoutDashboard, LogOut, Plus, QrCode } from 'lucide-react'
+import { ChefHat, ClipboardList, LayoutDashboard, LogOut, Plus, QrCode, TableProperties } from 'lucide-react'
 import { pollVisible } from '@/lib/utils/poll'
 import Brand from '@/components/ui/Brand'
 import AlertBell from './AlertBell'
@@ -30,6 +30,9 @@ export default function StaffTopBar({ user }: { user: { name: string; role: stri
     <nav className="staff-navigation" aria-label="Service navigation">
       <Link id="nav-dashboard" className={`staff-nav-link ${pathname === '/staff/dashboard' ? 'active' : ''}`} href="/staff/dashboard"><LayoutDashboard size={15} />Overview</Link>
       <Link id="nav-orders" className={`staff-nav-link ${pathname.startsWith('/staff/orders') && !pathname.endsWith('/new') ? 'active' : ''}`} href="/staff/orders"><ClipboardList size={15} />My orders</Link>
+      <Link className={`staff-nav-link ${pathname === '/staff/kitchen' ? 'active' : ''}`} href="/staff/kitchen"><ChefHat size={15} />Kitchen board</Link>
+      <Link className={`staff-nav-link ${pathname === '/staff/tasks' ? 'active' : ''}`} href="/staff/tasks"><ClipboardList size={15} />My tasks</Link>
+      <Link className={`staff-nav-link ${pathname === '/staff/floor' ? 'active' : ''}`} href="/staff/floor"><TableProperties size={15} />Floor service</Link>
       <Link id="nav-qr-orders" className={`staff-nav-link ${pathname.startsWith('/staff/qr-orders') ? 'active' : ''}`} href="/staff/qr-orders"><QrCode size={15} />QR orders{pendingCount > 0 && <span className="nav-count">{pendingCount}</span>}</Link>
       <Link id="nav-new-order" className="btn btn-primary btn-sm" href="/staff/orders/new"><Plus size={15} />New order</Link>
     </nav>

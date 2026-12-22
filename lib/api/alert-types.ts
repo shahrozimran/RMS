@@ -1,6 +1,6 @@
 export type TeamAlert = {
   id: string
-  kind: 'staff_message' | 'issue' | 'check_failed' | 'low_stock'
+  kind: 'staff_message' | 'issue' | 'check_failed' | 'low_stock' | 'kitchen_ready' | 'kitchen_delay' | 'task_assignment' | 'task_coverage' | 'floor_update'
   title: string
   message: string
   issue_id: string | null

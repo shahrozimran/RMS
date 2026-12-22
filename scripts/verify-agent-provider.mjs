@@ -4,7 +4,7 @@ import { retrieveRoleKnowledge, runAiReview } from '../lib/agents/rag.ts'
 
 // Synthetic test data only. This command does not connect to Supabase.
 if (!hasOpenRouterKey()) {
-  console.error('Add OPENROUTER_API_KEY to the server environment or .env.local before running this check.')
+  console.error('Provider checks are disabled. In phase 16, configure OPENROUTER_API_KEY and RMS_OPENROUTER_ENABLED=true on the server.')
   process.exit(1)
 }
 
@@ -19,15 +19,21 @@ const facts = { open_orders: 2, kitchen_orders: 2, oldest_active_at: observed, s
   order_has_table: false, table_status: null, table_capacity: null, floor: { free: 4, occupied: 0, reserved: 0, cleaning: 0 },
   sales_days: 30, paid_orders: 5, top_items: [{ name: 'Sample soup', quantity: 5 }] }
 
+let stage = 'embeddings'
 try {
   const model = createOpenRouter()
   const signal = AbortSignal.timeout(43000)
   const hits = await retrieveRoleKnowledge(job, model, async () => [{ role: 'inventory', id: id(6), document_id: id(7),
     title: 'Sample shortage procedure', position: 1, body: 'Verify the physical count and ask the duty lead to review shortages.', score: 1 }], signal)
+  stage = 'seven-agent review'
   const result = await runAiReview(job, facts, hits, model, signal)
   console.log(JSON.stringify({ model: CHAT_MODEL, agents: result.agents.length, citedSources: result.sources.length }))
 } catch (error) {
-  const code = /^OPENROUTER_HTTP_\d{3}$/.test(error?.message ?? '') ? error.message : 'AI_RESPONSE_OR_CONNECTION_FAILED'
-  console.error(`Provider check failed (${code}). Check the key, credits and supported provider endpoints.`)
+  const knownError = /^(?:OPENROUTER_HTTP_\d{3}|INVALID_EMBEDDING_RESULT|MISSING_AGENT_RESULT|UNGROUNDED_AGENT_RESULT|AI_REVIEW_TOO_LARGE)$/
+  const code = knownError.test(error?.message ?? '') ? error.message
+    : error?.name === 'TimeoutError' ? 'PROVIDER_TIMEOUT'
+    : Array.isArray(error?.issues) ? 'INVALID_RESPONSE_SCHEMA' : 'AI_RESPONSE_OR_CONNECTION_FAILED'
+  const paths = Array.isArray(error?.issues) ? [...new Set(error.issues.map(issue => issue.path.map(part => typeof part === 'number' ? '*' : part).join('.')))] : []
+  console.error(`Provider check failed during ${stage} (${code}${paths.length ? `: ${paths.join(', ')}` : ''}).`)
   process.exitCode = 1
 }

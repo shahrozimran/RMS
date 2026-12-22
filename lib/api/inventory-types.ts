@@ -30,4 +30,9 @@ export type StockChange = {
   created_at: string
 }
 
-export type InventoryData = { ingredients: Ingredient[]; products: RecipeProduct[]; history: StockChange[] }
+export const wasteReasons = { spoiled: 'Spoiled', prep_loss: 'Preparation loss', damaged: 'Damaged', other: 'Other' } as const
+export type WasteReason = keyof typeof wasteReasons
+export type WasteEntry = { id: string; name: string; quantity: number; unit: string; reason: WasteReason;
+  note: string | null; unit_cost: number | null; recorded_at: string; recorded_by: string | null }
+
+export type InventoryData = { ingredients: Ingredient[]; products: RecipeProduct[]; history: StockChange[]; waste?: WasteEntry[] }
