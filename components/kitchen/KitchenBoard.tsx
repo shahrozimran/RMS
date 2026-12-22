@@ -201,7 +201,8 @@ function TicketForecast({ ticket }: { ticket: KitchenTicket }) {
   if (!estimate) return <p className="kitchen-forecast">Ready time unavailable.</p>
   if (!estimate.ready_from || !estimate.ready_by) {
     const labels = { measured: 'Ready time unavailable.', configured: 'Ready time unavailable.', station_paused: 'Station paused.',
-      dependency: 'Waiting for prerequisite.', no_timings: 'Not enough preparation timings.', prep_overrun: 'Preparation is taking longer than expected.' }
+      dependency: 'Waiting for prerequisite.', no_timings: 'Not enough preparation timings.', prep_overrun: 'Preparation is taking longer than expected.',
+      staff_coverage: 'Ready time unavailable until the station has enough qualified staff.' }
     return <p className="kitchen-forecast">{labels[estimate.basis]}</p>
   }
   return <div className="kitchen-forecast"><p>Estimated ready <LocalDateTime value={estimate.ready_from}/>–<LocalDateTime value={estimate.ready_by}/></p>
