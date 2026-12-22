@@ -39,6 +39,8 @@ export default function PosWorkspace({ catalog, onSubmit, initialOrder, customer
   const [noteKey, setNoteKey] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [alternativeResult, setAlternativeResult] = useState<{ key: string; basket: CartLine[]; ids: string[]; message: string } | null>(null)
+  const [checkingAlternative, setCheckingAlternative] = useState<string | null>(null)
   const [activeProduct, setActiveProduct] = useState<CatalogProduct | null>(null)
   const [variant, setVariant] = useState('')
   const [selectedMods, setSelectedMods] = useState<number[]>([])
@@ -83,6 +85,24 @@ export default function PosWorkspace({ catalog, onSubmit, initialOrder, customer
     } else add(product,null,[])
   }, [add])
   const changeQuantity = (key: string,delta: number) => setCart(previous => previous.map(line => line.key === key ? {...line,quantity:Math.min(100,line.quantity+delta)} : line).filter(line => line.quantity > 0))
+  async function checkAlternatives(line: CartLine) {
+    setCheckingAlternative(line.key)
+    setAlternativeResult(null)
+    const basket = cart
+    try {
+      const response = await fetch('/api/orders/stock-alternatives', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ product: line.product_id, quantity: line.quantity, remaining: basket.filter(item => item.key !== line.key).map(item => ({
+          product_id: item.product_id, quantity: item.quantity, variant_label: item.variant_label,
+          selected_modifiers: item.selected_modifiers.map(modifier => ({ id: modifier.id })),
+        })) }) })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error ?? 'Could not check alternatives.')
+      const ids: string[] = result.data.map((product: { id: string }) => product.id)
+      setAlternativeResult({ key: line.key, basket, ids, message: ids.length ? '' : 'There are no verified alternatives for this basket.' })
+    } catch (cause) {
+      setAlternativeResult({ key: line.key, basket, ids: [], message: cause instanceof Error ? cause.message : 'Could not check alternatives.' })
+    } finally { setCheckingAlternative(null) }
+  }
   const submit = async () => {
     if (!cart.length) { setError('Add at least one item to the order.'); return }
     if (orderType === 'dine_in' && !tableId) { setError('Choose a table before placing this order.'); return }
@@ -113,6 +133,26 @@ export default function PosWorkspace({ catalog, onSubmit, initialOrder, customer
           {!customer && <><div className="order-type-switch" role="group" aria-label="Order type">{([{value:'dine_in',label:'Dine in',Icon:Utensils},{value:'takeaway',label:'Takeaway',Icon:ShoppingBag},{value:'delivery',label:'Delivery',Icon:Truck}] as const).map(({value,label,Icon}) => <button key={value} className={orderType === value ? 'active' : ''} aria-pressed={orderType === value} onClick={() => setOrderType(value)}><Icon size={12} />{label}</button>)}</div>{orderType === 'dine_in' && <label className="input-group"><span className="input-label">Table</span><select aria-label="Table" className="input" value={tableId || ''} onChange={e => setTableId(Number(e.target.value) || null)}><option value="">Select a table</option>{catalog.tables.map(t => <option key={t.id} value={t.id} disabled={t.status === 'reserved' || t.status === 'cleaning'}>{t.table_number} · {t.capacity} seats{t.status === 'occupied' ? ' · In service' : t.status !== 'free' ? ` · ${t.status}` : ''}</option>)}</select></label>}</>}
           {customer && <label className="input-group"><span className="input-label">Your name</span><input className="input" placeholder="What should we call you?" autoComplete="given-name" value={customerName} maxLength={50} onChange={e => setCustomerName(e.target.value)} /></label>}
           <div className="order-lines">{cart.length === 0 ? <EmptyState title="Ready when you are" description="Choose something delicious from the menu to start your order." /> : cart.map(line => <div className="cart-line" key={line.key}><div className="cart-line-heading"><div><strong>{line.product_name}</strong>{line.variant_label && <small>{line.variant_label}</small>}{line.selected_modifiers.length > 0 && <small>{line.selected_modifiers.map(m => m.name).join(', ')}</small>}</div><span className="num">{fmt(line.unit_price*line.quantity)}</span></div><div className="cart-line-tools"><div className="quantity-control"><button aria-label={`Remove one ${line.product_name}`} onClick={() => changeQuantity(line.key,-1)}><Minus size={11} /></button><span>{line.quantity}</span><button aria-label={`Add one ${line.product_name}`} onClick={() => changeQuantity(line.key,1)} disabled={line.quantity >= 100}><Plus size={11} /></button></div><button className="icon-button" style={{border:0,width:26,height:26}} onClick={() => setNoteKey(noteKey === line.key ? null : line.key)} aria-label={`Add a note for ${line.product_name}`}><StickyNote size={13} /></button></div>{noteKey === line.key && <textarea className="cart-line-note" aria-label={`Preparation notes for ${line.product_name}`} placeholder="No onions, extra spicy…" maxLength={200} value={line.notes} onChange={e => setCart(previous => previous.map(i => i.key === line.key ? {...i,notes:e.target.value} : i))} />}</div>)}</div>
+          {!customer && !initialOrder && error.startsWith('Insufficient ingredient stock') && <div className="surface-card">
+            <p>Check another dish against current stock. A replacement uses its standard serving. Confirm allergens and dietary needs with the kitchen and guest.</p>
+            {cart.map(line => <button type="button" className="btn btn-secondary btn-sm" key={line.key} disabled={checkingAlternative !== null}
+              onClick={() => void checkAlternatives(line)}>{checkingAlternative === line.key ? 'Checking…' : `Find alternatives to ${line.product_name}`}</button>)}
+            {alternativeResult?.basket === cart && <div aria-live="polite">
+              {alternativeResult.message && <p>{alternativeResult.message}</p>}
+              {alternativeResult.ids.flatMap(id => {
+                const product = availableProducts.find(item => item.id === id && !item.price_variants?.length)
+                return product ? [<button type="button" className="btn btn-secondary btn-sm" key={id} onClick={() => {
+                  const replacementKey = crypto.randomUUID()
+                  setCart(previous => previous === alternativeResult.basket ? previous.map(line => line.key !== alternativeResult.key ? line : {
+                    ...line, key: replacementKey, product_id: product.id, product_name: product.name, variant_label: null, selected_modifiers: [],
+                    unit_price: Number(product.base_price), tax_rate: Number(product.tax_rate),
+                  }) : previous)
+                  setAlternativeResult(null)
+                  setError('')
+                }}>Use {product.name} · {fmt(product.base_price)}</button>] : []
+              })}
+            </div>}
+          </div>}
           {!customer && <details className="customer-details" open={orderType === 'delivery' || undefined}><summary><UserRound size={12} />Customer & order details<ChevronDown size={12} style={{marginLeft:'auto'}} /></summary><div><input className="input" aria-label="Customer name" placeholder="Customer name (optional)" maxLength={100} value={customerName} onChange={e => setCustomerName(e.target.value)} /><input className="input" aria-label="Customer phone" placeholder="Phone number (optional)" type="tel" maxLength={16} value={phone} onChange={e => setPhone(e.target.value)} />{orderType === 'delivery' && <textarea className="input" aria-label="Delivery address" placeholder="Delivery address" value={address} maxLength={300} onChange={e => setAddress(e.target.value)} />}<textarea className="input" aria-label="Order notes" placeholder="Anything the team should know?" value={orderNotes} maxLength={500} onChange={e => setOrderNotes(e.target.value)} /></div></details>}
         </div>
         <div className="order-total"><div className="total-line"><span>Subtotal <span className="muted">({itemCount} items)</span></span><span className="num">{fmt(taxes.subtotal)}</span></div><div className="total-line"><span>Tax</span><span className="num">{fmt(taxes.total_tax)}</span></div>{totals.service_charge > 0 && <div className="total-line"><span>Service charge</span><span>{fmt(totals.service_charge)}</span></div>}<div className="total-line grand"><span>Total</span><span className="num">{fmt(totals.total)}</span></div><button className="btn btn-primary order-submit" disabled={!cart.length || busy} onClick={submit}><span>{busy ? <LoaderCircle size={16} className="spin" /> : <Check size={15} />}{busy ? 'Sending order…' : initialOrder ? 'Save changes' : customer ? 'Place your order' : 'Send to kitchen'}</span><ArrowRight size={16} /></button><p className="order-footnote">{customer ? 'Our team will confirm your order shortly.' : 'Made for a smoother service.'}</p></div>

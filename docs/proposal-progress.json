@@ -123,8 +123,8 @@
       "status": "in_progress",
       "productionVerified": false,
       "owner": "Codex implementation",
-      "evidence": ["supabase/migrations/028_guest_bills.sql", "components/orders/GuestBills.tsx", "tests/guest-bills.test.mjs"],
-      "openGates": ["Stock-feasible alternatives and consented preferences", "Hosted checkout concurrency and matching web deployment"]
+      "evidence": ["supabase/migrations/028_guest_bills.sql", "supabase/migrations/052_pos_stock_alternatives.sql", "components/orders/GuestBills.tsx", "tests/guest-bills.test.mjs", "tests/inventory-phase-two.test.mjs"],
+      "openGates": ["Consented preferences and validated ingredient restrictions", "Alternatives for configured or edited baskets", "Hosted checkout concurrency and acceptance of POS alternatives"]
     },
     {
       "id": "07",
