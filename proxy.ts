@@ -45,7 +45,9 @@ export async function proxy(request: NextRequest) {
         return NextResponse.json({ error: 'Invalid request origin' }, { status: 403 })
       }
       const length = Number(request.headers.get('content-length') || 0)
-      const maximum = pathname === '/api/upload' ? 6 * 1024 * 1024 : 256 * 1024
+      const maximum = pathname === '/api/upload' ? 6 * 1024 * 1024
+        : pathname === '/api/agents/documents' && request.headers.get('content-type') === 'application/octet-stream' ? 2 * 1024 * 1024
+        : pathname === '/api/internal/worker' ? 1024 : 256 * 1024
       if (length > maximum) return NextResponse.json({ error: 'Request too large' }, { status: 413 })
     }
     // Every API enforces its own authentication close to privileged data access.
