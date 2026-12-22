@@ -44,7 +44,7 @@ export type KitchenTicket = {
     forecast_at: string
     ready_from: string | null
     ready_by: string | null
-    basis: 'measured' | 'configured' | 'station_paused' | 'dependency' | 'no_timings' | 'prep_overrun'
+    basis: 'measured' | 'configured' | 'station_paused' | 'dependency' | 'no_timings' | 'prep_overrun' | 'staff_coverage'
     sample_count: number
   } | null
 }

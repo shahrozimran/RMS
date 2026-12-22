@@ -2,7 +2,7 @@
   "updated": "2026-12-22",
   "timezone": "Asia/Karachi",
   "baselineCommit": "5713925",
-  "productionStatus": "Migrations 019–045 were verified in Supabase. Supabase Cron runs operations and review dispatch. The hosted synthetic review passed with embeddings and all seven roles. Advisory pilot enrollment runs through 2026-12-29 12:06:30 UTC, with a limit of five eligible orders and one per hour. Restaurant sample outcomes are pending.",
+  "productionStatus": "Migrations 019–047 were verified in Supabase. Supabase Cron runs operations and review dispatch. The hosted synthetic review passed with embeddings and all seven roles. Advisory pilot enrollment runs through 2026-12-29 12:06:30 UTC, with a limit of five eligible orders and one per hour. Restaurant sample outcomes are pending.",
   "statusMeaning": {
     "planned": "Full acceptance not verified; reuse existing working features where present.",
     "partial_local": "Some foundation evidence exists; full proposal acceptance is still open.",
@@ -79,14 +79,15 @@
         "supabase/migrations/023_kitchen_preparation_steps.sql",
         "supabase/migrations/025_kitchen_station_hours.sql",
         "supabase/migrations/042_kitchen_coverage.sql",
+        "supabase/migrations/048_kitchen_forecast_coverage.sql",
         "components/kitchen/KitchenBoard.tsx",
         "tests/kitchen-board.test.mjs"
       ],
       "openGates": [
         "Remake handling and partial completion within a multi-serving line",
         "Equipment detail and explicit compatible batching",
-        "Cook coverage in persisted forecasts and coverage testing during a real service",
-        "Hosted database concurrency verification and matching web rollout"
+        "Cross-station cook allocation and forecast validation during a real service",
+        "Hosted database concurrency verification"
       ]
     },
     {
@@ -159,7 +160,7 @@
       "productionVerified": false,
       "owner": "Codex implementation",
       "evidence": ["supabase/migrations/032_question_retrieval.sql", "supabase/migrations/036_graph_question_evidence.sql", "app/api/agents/questions/route.ts", "tests/document-review.test.mjs"],
-      "openGates": ["Ranked source blending and broader query intent coverage", "Approved external connector, question feedback and hosted verification"]
+      "openGates": ["Ranked source blending and broader query intent coverage", "Approved external connector and question feedback", "Production evidence and citation evaluation on real questions"]
     },
     {
       "id": "11",
