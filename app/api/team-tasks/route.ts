@@ -17,6 +17,8 @@ const commands = z.discriminatedUnion('type', [
   z.object({ type: z.literal('assign'), id: z.uuid(), version, staff: z.uuid().nullable(), reason: text(200) }).strict(),
   z.object({ type: z.literal('advance'), id: z.uuid(), version, action: z.enum(['accept','start','complete','cancel']) }).strict(),
   z.object({ type:z.literal('break'),onBreak:z.boolean() }).strict(),
+  z.object({ type: z.literal('handover'), id: z.uuid(), version, staff: z.uuid(), notes: text(200).refine(value => value.length >= 3) }).strict(),
+  z.object({ type: z.literal('take_over'), id: z.uuid(), version }).strict(),
 ])
 const missingMigration = (code?: string) => code === 'PGRST202' || code === '42883'
 
@@ -31,7 +33,8 @@ export async function GET() {
     const user = await signedIn()
     const db = await createAdminClient()
     const actor = { p_actor: user.id }
-    let { data, error } = await db.rpc('staff_workload_workspace', actor)
+    let { data, error } = await db.rpc('staff_handover_workspace', actor)
+    if (missingMigration(error?.code)) ({ data,error }=await db.rpc('staff_workload_workspace',actor))
     if (missingMigration(error?.code)) ({ data,error }=await db.rpc('staff_available_task_workspace',actor))
     if (missingMigration(error?.code)) ({ data,error }=await db.rpc('staff_task_workspace',actor))
     if (missingMigration(error?.code)) return NextResponse.json({ installed: false, data: null })
@@ -46,7 +49,7 @@ export async function POST(request: Request) {
     const parsed = commands.safeParse(await readJson(request,4096))
     if (!parsed.success) throw new ApiError('Check the task details and try again.')
     const input = parsed.data
-    const selfService = input.type === 'break' || (input.type === 'advance' && input.action !== 'cancel')
+    const selfService = input.type === 'break' || input.type === 'take_over' || (input.type === 'advance' && input.action !== 'cancel')
     if (!selfService && (user.authType !== 'admin' || user.role !== 'Admin')) {
       throw new PermissionError('Administrator required.')
     }
@@ -60,6 +63,8 @@ export async function POST(request: Request) {
       case 'assign': result = await db.rpc('staff_assign_task',{ ...actor,p_task:input.id,p_version:input.version,p_staff:input.staff,p_reason:input.reason }); break
       case 'advance': result = await db.rpc('staff_advance_task',{ ...actor,p_task:input.id,p_version:input.version,p_action:input.action }); break
       case 'break': result = await db.rpc('staff_set_task_break',{ ...actor,p_on_break:input.onBreak }); break
+      case 'handover': result = await db.rpc('staff_handover_task', { ...actor, p_task: input.id, p_version: input.version, p_recipient: input.staff, p_notes: input.notes }); break
+      case 'take_over': result = await db.rpc('staff_handover_task', { ...actor, p_task: input.id, p_version: input.version, p_recipient: null, p_notes: null }); break
     }
     if (missingMigration(result.error?.code)) throw new ApiError('Team tasks are waiting for database setup.',503)
     if (result.error) throw result.error

@@ -12,7 +12,9 @@ type Task = { id: string; title: string; kind: keyof typeof kinds; status: keyof
   assigned_to: string | null; estimated_minutes: number; priority: number; assignee: string | null; station: string | null; station_id: string | null; created_at: string }
 type Member = { id: string; name: string; role: string; task_limit: number; active_tasks: number; on_shift: boolean; on_break?: boolean;
   qualifications: string[]; open_minutes?: number; shift_seconds?: number | null; break_seconds?: number | null }
-type Workspace = { admin:boolean; breaks?:boolean; on_shift?:boolean; on_break?:boolean; workload?:boolean; tasks:Task[]; team:Member[]; stations:{ id:string;name:string }[] }
+type Handover = { task_id: string; task_version: number; title: string; notes: string; proposed_owner: string }
+type Workspace = { admin:boolean; breaks?:boolean; on_shift?:boolean; on_break?:boolean; workload?:boolean; supports_handovers?: boolean;
+  handovers?: Handover[]; tasks:Task[]; team:Member[]; stations:{ id:string;name:string }[] }
 
 const sampleTeam: Workspace = {
   admin:true,breaks:true,
@@ -89,6 +91,13 @@ export default function TeamTasks({ preview = false }: { preview?: boolean }) {
             <td>{member.break_seconds == null ? '—' : `${Math.floor(member.break_seconds / 60)} min`}</td>
           </tr>)}</tbody></table> : <p className="muted">No active team members.</p>}
       </details>}
+      {!!data.handovers?.length && <section className="panel"><div className="panel-heading"><h2>Pending handovers</h2></div>
+        <div className="kitchen-ticket-list">{data.handovers.map(handover => <article key={handover.task_id} className="kitchen-ticket">
+          <h3>{handover.title}</h3><p>{handover.notes}</p>
+          {data.admin ? <p>Waiting for {handover.proposed_owner}</p> : <button type="button" className="btn btn-primary"
+            disabled={busy || !data.on_shift || data.on_break} onClick={() => void submit({ type: 'take_over', id: handover.task_id, version: handover.task_version })}>Accept handover</button>}
+        </article>)}</div>
+      </section>}
       <section className="panel"><div className="panel-heading"><h2>Open tasks</h2></div>
         <div className="kitchen-ticket-list">{data.tasks.length ? data.tasks.map(task => <article key={task.id} className="kitchen-ticket">
           <div className="kitchen-ticket-meta"><span>{kinds[task.kind]}{task.station ? ` · ${task.station}` : ''}</span><strong>{statuses[task.status]}</strong></div>
@@ -96,6 +105,9 @@ export default function TeamTasks({ preview = false }: { preview?: boolean }) {
           <p>{task.priority ? 'Priority · ' : ''}{task.estimated_minutes} min{task.assignee && data.admin ? ` · ${task.assignee}` : ''}</p>
           <p className="muted">Added <LocalDateTime value={task.created_at} mode="date"/> · <LocalDateTime value={task.created_at}/></p>
           {data.admin && task.status !== 'started' && <AssignmentForm task={task} team={data.team} busy={busy} submit={submit}/>}
+          {data.admin && data.supports_handovers && task.status === 'started' && task.kind !== 'cleaning'
+            && !data.handovers?.some(handover => handover.task_id === task.id)
+            && <AssignmentForm task={task} team={data.team} busy={busy} submit={submit} handover/>}
           {data.admin ? <button className="btn btn-secondary" disabled={busy} onClick={() => void submit({ type:'advance',id:task.id,version:task.version,action:'cancel' })}>Cancel task</button>
             : task.status !== 'queued' && <button className="btn btn-primary" disabled={busy} onClick={() => void submit({ type:'advance',id:task.id,version:task.version,action:actions[task.status as keyof typeof actions] })}>
               {{ assigned:'Accept task',accepted:'Start task',started:'Mark complete' }[task.status]}</button>}
@@ -107,21 +119,24 @@ export default function TeamTasks({ preview = false }: { preview?: boolean }) {
 
 type Submit = (body: object) => Promise<boolean>
 
-function AssignmentForm({ task,team,busy,submit }: { task:Task;team:Member[];busy:boolean;submit:Submit }) {
+function AssignmentForm({ task,team,busy,submit,handover }: { task:Task;team:Member[];busy:boolean;submit:Submit;handover?: boolean }) {
   const reassign = task.status !== 'queued'
   function assign(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
-    void submit({ type:'assign',id:task.id,version:task.version,staff:String(fields.get('staff')) || null,reason:String(fields.get('reason') ?? '') })
+    const staff = String(fields.get('staff')) || null
+    const reason = String(fields.get('reason') ?? '')
+    void submit(handover ? { type:'handover',id:task.id,version:task.version,staff,notes:reason }
+      : { type:'assign',id:task.id,version:task.version,staff,reason })
   }
-  return <details><summary>{reassign ? 'Reassign task' : 'Assign task'}</summary><form className="kitchen-plan-form" onSubmit={assign}>
+  return <details><summary>{handover ? 'Hand over task' : reassign ? 'Reassign task' : 'Assign task'}</summary><form className="kitchen-plan-form" onSubmit={assign}>
     <label className="input-group"><span className="input-label">Team member</span>
       <select className="input" name="staff" required={reassign}><option value="">{reassign ? 'Choose a team member' : 'Choose by workload and qualifications'}</option>
         {team.filter(member => member.on_shift && !member.on_break && member.active_tasks < member.task_limit && member.id !== task.assigned_to
           && (!task.station_id || member.qualifications.includes(task.station_id)))
           .map(member => <option key={member.id} value={member.id}>{member.name} · {member.active_tasks}/{member.task_limit} tasks</option>)}</select></label>
-    {reassign && <label className="input-group"><span className="input-label">Reason for reassignment</span><input className="input" name="reason" required minLength={3} maxLength={200}/></label>}
-    <button className="btn btn-primary" disabled={busy}>{reassign ? 'Save reassignment' : 'Assign'}</button>
+    {reassign && <label className="input-group"><span className="input-label">{handover ? 'Handover notes and next steps' : 'Reason for reassignment'}</span><input className="input" name="reason" required minLength={3} maxLength={200}/></label>}
+    <button className="btn btn-primary" disabled={busy}>{handover ? 'Request handover' : reassign ? 'Save reassignment' : 'Assign'}</button>
   </form></details>
 }
 
