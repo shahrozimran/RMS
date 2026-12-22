@@ -2,7 +2,7 @@
   "updated": "2026-12-19",
   "timezone": "Asia/Karachi",
   "baselineCommit": "5713925",
-  "productionStatus": "Migrations 019–036 were applied and verified on RMS Supabase. Hosted web and permanent worker rollout remains open.",
+  "productionStatus": "Migrations 019–037 were verified on RMS Supabase. The web and worker endpoint are deployed to Vercel. Supabase Cron still needs activation. The production shadow pilot awaits its hosted synthetic verification and live order samples.",
   "statusMeaning": {
     "planned": "Full acceptance not verified; reuse existing working features where present.",
     "partial_local": "Some foundation evidence exists; full proposal acceptance is still open.",
@@ -209,7 +209,7 @@
       "productionVerified": false,
       "owner": "Codex implementation",
       "evidence": ["scripts/verify-agent-provider.mjs", "docs/AGENT_RAG.md"],
-      "openGates": ["Live OpenRouter embeddings and structured seven-role answers passed on synthetic data; staging and production need the verified configuration", "Document embedding coverage and permission/freshness evaluation", "Controlled restaurant pilot and KPI review"]
+      "openGates": ["Live embeddings and seven-role review passed on synthetic data from the local runtime; hosted worker scheduling and verification remain open", "Document embedding coverage and permission/freshness evaluation", "Controlled restaurant pilot and KPI review"]
     }
   ],
   "requirements": [
