@@ -13,7 +13,13 @@ const featureLabels: Record<string, string> = {
   procurement: 'Purchasing suggestions', semantic_ingestion: 'Document reading', graph_reads: 'Connected restaurant facts',
   seven_agent_actions: 'Coordinated agent plans', automatic_execution: 'Automatic actions', model_use: 'AI explanations',
 }
-const eventLabels: Record<string, string> = { order: 'Order', order_item: 'Order item', payment: 'Payment', ingredient: 'Ingredient', stock_movement: 'Stock movement', qr_request: 'Guest order request', table: 'Table', shift: 'Shift', task: 'Task' }
+const eventLabels: Record<string, string> = {
+  order: 'Order', order_item: 'Order item', payment: 'Payment', ingredient: 'Ingredient', stock_movement: 'Stock movement',
+  qr_request: 'Guest order request', table: 'Table', shift: 'Shift', task: 'Task',
+  kitchen_ticket: 'Kitchen ticket', preparation_step: 'Preparation step', floor_party: 'Waiting party',
+  floor_visit: 'Table visit', supplier_offer: 'Supplier offer', purchase: 'Purchase', purchase_receipt: 'Stock delivery',
+  approved_action: 'Approved action', action_outcome: 'Action outcome',
+}
 
 export default function OperationsWorkspace({ initial, preview = false }: { initial: OperationsState; preview?: boolean }) {
   const [data, setData] = useState(initial)

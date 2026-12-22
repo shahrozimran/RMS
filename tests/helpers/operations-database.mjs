@@ -6,15 +6,7 @@ import { vector } from '@electric-sql/pglite-pgvector'
 export async function createOperationsDatabase() {
   const db = new PGlite({ extensions: { vector } })
   try {
-    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
-      create schema auth; create table auth.users(id uuid primary key);
-      create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
-      create function auth.role() returns text language sql stable as $$ select nullif(current_setting('request.jwt.claim.role',true),'') $$;
-      grant usage on schema public,auth to anon,authenticated,service_role;
-      grant execute on all functions in schema auth to anon,authenticated,service_role;
-      create publication supabase_realtime;
-      create schema storage;
-      create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);`)
+    await db.exec(await readFile('tests/helpers/supabase-fixture.sql', 'utf8'))
     for (const file of (await readdir('supabase/migrations')).filter(file => file.endsWith('.sql')).sort()) {
       await db.exec((await readFile(`supabase/migrations/${file}`, 'utf8')).replace('CREATE EXTENSION IF NOT EXISTS "pgcrypto";', ''))
       if (file.startsWith('001_') || file.startsWith('010_')) {

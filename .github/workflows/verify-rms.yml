@@ -20,6 +20,36 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+  native-postgres:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Verify migrations, concurrent transactions and restore on native PostgreSQL
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-16-pgvector
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          export PGHOST=127.0.0.1 PGPORT=55432 PGUSER="$USER"
+          cluster="$(mktemp -d)"
+          initdb --auth-local=peer --auth-host=trust "$cluster/db"
+          pg_ctl -D "$cluster/db" -o "-h 127.0.0.1 -p $PGPORT" -l "$cluster/server.log" -w start
+          trap 'pg_ctl -D "$cluster/db" -m fast -w stop' EXIT
+          createdb rms_test_native
+          RMS_TEST_DATABASE_URL="postgres://$PGUSER@$PGHOST:$PGPORT/rms_test_native" node tests/postgres/concurrency.mjs
+          pg_dump -Fc -f "$cluster/backup.dump" rms_test_native
+          createdb rms_test_restored
+          pg_restore --exit-on-error --dbname=rms_test_restored "$cluster/backup.dump"
+          for query in 'select count(*) from public.operations_events' 'select count(*) from public.payments' "select quantity_available from public.ingredients where name='Verification buns'"; do
+            original="$(psql -X -At -d rms_test_native -c "$query")"
+            restored="$(psql -X -At -d rms_test_restored -c "$query")"
+            test "$original" = "$restored"
+          done
   simulation:
     runs-on: ubuntu-latest
     steps:
