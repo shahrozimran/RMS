@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, type FormEvent } from 'react'
+import { RecipeOptions } from './RecipeOptions'
 import Link from 'next/link'
 import { ArrowUpRight, Boxes, ClipboardList, Plus, Search, Soup } from 'lucide-react'
 import { ingredientUnits, wasteReasons, type WasteReason, type Ingredient, type InventoryData, type RecipeProduct } from '@/lib/api/inventory-types'
@@ -176,7 +177,8 @@ export default function InventoryWorkspace({ preview = false }: { preview?: bool
             const ingredient = ingredients.get(id)
             return <span key={id}>{ingredient?.name} · {amount.format(used)} {ingredient?.unit}</span>
           })}</div>
-          {product.has_options && <small>Uses the base recipe for sizes and extras.</small>}
+          {product.has_options && <small>The yield above uses the base recipe.</small>}
+          {product.has_options && !preview && <RecipeOptions product={product.id} ingredients={stock} />}
           <button className="btn btn-secondary btn-sm" disabled={busy || !stock.length} aria-label={`Edit recipe for ${product.name}`} onClick={() => open(product)}>
             {product.makeable === null ? 'Add recipe' : 'Edit recipe'} <ArrowUpRight size={14}/>
           </button>
