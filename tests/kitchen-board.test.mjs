@@ -19,6 +19,38 @@ before(async () => {
 })
 after(async () => { await db?.close() })
 
+test('qualified coverage is opt-in and checks the shift and break on each preparation start', async () => {
+  const station = await scalar('select public.kitchen_save_station($1,null,$2,2,true)', [fixture.admin, 'Coverage test station'])
+  await scalar('select public.kitchen_route_product($1,$2,$3)', [fixture.admin, fixture.burger, station])
+  try {
+    const order = await save([line(fixture.burger, 1)])
+    const getCoverage = actor => scalar('select public.kitchen_coverage_workspace($1,$2)', [actor, station])
+    const ticket = (await getCoverage(manager)).tickets.find(row => row.order_id === order.id)
+    const current = async () => (await getCoverage(manager)).stations.find(row => row.id === station)
+    assert.equal((await current()).can_start_with_coverage, true)
+    const requireCoverage = actor => scalar('select public.kitchen_configure_coverage($1,$2,true)', [actor, station])
+    await assert.rejects(requireCoverage(manager), /Administrator/)
+    await requireCoverage(fixture.admin)
+    await assert.rejects(transition(manager, ticket, 'start'), /qualified manager/)
+    await scalar('select public.staff_configure_task_eligibility($1,$2,4,$3,true)', [fixture.admin, manager, station])
+    await assert.rejects(transition(manager, ticket, 'start'), /qualified manager/)
+    const shift = await scalar('insert into public.shifts(staff_id) values($1) returning id', [manager])
+    await scalar('select public.staff_set_task_break($1,true)', [manager])
+    assert.equal((await current()).qualified_on_shift, 0)
+    await assert.rejects(transition(manager, ticket, 'start'), /qualified manager/)
+    await scalar('select public.staff_set_task_break($1,false)', [manager])
+    assert.equal((await current()).qualified_on_shift, 1)
+    await transition(manager, ticket, 'start')
+    await db.query('update public.shifts set clock_out=clock_timestamp() where id=$1', [shift])
+    const second = await save([line(fixture.burger, 1)])
+    const queued = (await getCoverage(fixture.admin)).tickets.find(row => row.order_id === second.id)
+    await transition(fixture.admin, queued, 'start')
+    assert.equal(await scalar("select count(*)::int from public.activity_logs where action='KITCHEN_COVERAGE_OVERRIDE' and entity_id=$1", [queued.id]), 1)
+    for (const id of [order.id, second.id]) await scalar('select public.void_order($1,$2,$3)', [id, 'Finished coverage fixture', fixture.admin])
+    assert.equal((await getCoverage(fixture.waiter)).stations.find(row => row.id === station).qualified_on_shift, undefined)
+  } finally { await scalar('select public.kitchen_route_product($1,$2,null)', [fixture.admin, fixture.burger]) }
+})
+
 test('confirmed orders route dishes once and kitchen reads exclude customer details', async () => {
   const station = await scalar('select public.kitchen_save_station($1,null,$2,1,true)', [fixture.admin, 'Pizza oven'])
   await scalar('select public.kitchen_route_product($1,$2,$3)', [fixture.admin, fixture.pizza, station])

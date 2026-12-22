@@ -15,6 +15,7 @@ type Command = { type: 'ticket'; id: string; version: number; action: TicketActi
   | { type: 'step'; id: string; version: number; position: number }
   | { type: 'recipe_steps'; product: string; steps: string[]; previous: string[] }
   | { type: 'hours'; station: string; zone: string | null; opens: string | null; closes: string | null }
+  | { type: 'coverage'; station: string; required: boolean }
 
 const columns = [
   { state: 'queued', title: 'Up next', Icon: Clock3 },
@@ -85,7 +86,7 @@ export default function KitchenBoard({ preview = false }: { preview?: boolean })
       }
       setNotice(input.type === 'ticket' ? { start: 'Preparation started.', ready: 'Dish marked ready.', serve: 'Handover recorded.' }[input.action]
         : { station: 'Station saved.', route: 'Dish routing saved for new tickets.', duration: 'Prep estimate saved.', plan: 'Ticket plan saved.',
-          step: 'Prep step completed.', recipe_steps: 'Prep steps saved for new tickets.', hours: 'Station hours saved.' }[input.type])
+          step: 'Prep step completed.', recipe_steps: 'Prep steps saved for new tickets.', hours: 'Station hours saved.', coverage: 'Station coverage rule saved.' }[input.type])
     } catch (error) {
       setActionError(error instanceof Error ? error.message : 'This change could not be saved.')
       if (!preview) await refresh(stationId)
@@ -116,6 +117,7 @@ export default function KitchenBoard({ preview = false }: { preview?: boolean })
       {station && data.access !== 'service' && <p className="kitchen-station-summary">
         {preview ? data.tickets.filter(ticket => ticket.station_id === station.id && ticket.status === 'preparing').length : station.busy_slots ?? 0} of {station.capacity} slots in use.
         {' '}{station.mean_prep_seconds != null ? `Average prep ${Math.round(station.mean_prep_seconds / 60)} min across ${station.timing_samples} recent tickets.` : 'No completed prep timings yet.'}
+        {station.require_qualified_cook && ` Qualified managers on shift: ${station.qualified_on_shift ?? 0}.`}
       </p>}
       {visible.length > 150 && <p className="notice">Showing the first 150 tickets. Choose a station to narrow the queue.</p>}
       <div className="kitchen-columns">{columns.map(({ state, title, Icon }) => {
@@ -154,6 +156,7 @@ function Ticket({ ticket, station, allowPrep, occupied, busy, planning, orderTic
   const timeLabel = ticket.ready_at ? 'Ready' : ticket.started_at ? 'Started' : 'Queued'
   const paused = action === 'start' && station?.accepting_work === false
   const closed = action === 'start' && station?.within_hours === false
+  const needsCook = action === 'start' && station?.can_start_with_coverage === false
   const full = action === 'start' && station && (occupied ?? station.busy_slots ?? 0) >= station.capacity
   const blocked = action === 'start' && ticket.dependency_pending === true
   const step = ticket.steps?.find(item => !item.completed_at)
@@ -164,13 +167,14 @@ function Ticket({ ticket, station, allowPrep, occupied, busy, planning, orderTic
     {(ticket.variant || ticket.extras.length > 0) && <p>{[ticket.variant, ...ticket.extras].filter(Boolean).join(' · ')}</p>}
     {ticket.note && <p className="kitchen-ticket-note">{ticket.note}</p>}
     <p className="kitchen-ticket-meta"><span>{station?.name || 'Kitchen'}</span><span>{timeLabel} <LocalDateTime value={timestamp}/></span></p>
-    {ticket.status !== 'ready' && planning && <TicketForecast ticket={ticket}/>}
+    {ticket.status !== 'ready' && planning && (ticket.status === 'queued' && station?.require_qualified_cook && station.qualified_on_shift === 0
+      ? <p className="kitchen-forecast">Ready time unavailable until a qualified manager is on shift.</p> : <TicketForecast ticket={ticket}/>)}
     {!!ticket.steps?.length && <ol className="kitchen-steps" aria-label="Preparation steps">{ticket.steps.map(item =>
       <li key={item.position}>{item.label} · {item.completed_at ? 'Done' : item.started_at ? 'In progress' : 'Waiting'}</li>)}</ol>}
     {allowPrep && action === 'ready' && step && <button className="btn btn-primary" disabled={busy || !step.started_at} onClick={() => onStep(step.position)}>
       <Check size={15}/> Complete {step.label}</button>}
-    {(allowPrep || action === 'serve') && !(action === 'ready' && step) && <button className="btn btn-primary" disabled={busy || paused || closed || full || blocked} onClick={() => onAction(action)}>
-      {action === 'start' ? <Play size={15}/> : <Check size={15}/>} {blocked ? 'Waiting for prerequisite' : paused ? 'Station paused' : closed ? 'Outside prep hours' : full ? 'Station busy' : label}
+    {(allowPrep || action === 'serve') && !(action === 'ready' && step) && <button className="btn btn-primary" disabled={busy || paused || closed || full || blocked || needsCook} onClick={() => onAction(action)}>
+      {action === 'start' ? <Play size={15}/> : <Check size={15}/>} {blocked ? 'Waiting for prerequisite' : paused ? 'Station paused' : closed ? 'Outside prep hours' : full ? 'Station busy' : needsCook ? 'Qualified manager needed' : label}
     </button>}
     {planning && allowPrep && ticket.status === 'queued' && <details><summary>Plan this dish</summary>
       <form className="kitchen-plan-form" key={ticket.version} onSubmit={event => {
@@ -253,6 +257,14 @@ function KitchenSettings({ data, busy, onSave }: { data: KitchenWorkspaceData; b
           <label className="input-group"><span className="input-label">Closes at</span><input className="input" type="time" name="closes" defaultValue={station.closes_at?.slice(0,5) ?? ''}/></label>
           <p>Leave all three fields blank for 24-hour availability.</p><button className="btn btn-secondary" disabled={busy}>Save hours</button>
         </form>}
+        {station && data.coverage && <form key={`${station.id}:${station.require_qualified_cook}`} onSubmit={event => {
+          event.preventDefault()
+          void onSave({ type: 'coverage', station: station.id, required: new FormData(event.currentTarget).get('required') === 'on' })
+        }}>
+          <label><input name="required" type="checkbox" defaultChecked={station.require_qualified_cook}/> Require a qualified manager on shift</label>
+          <p>Set station qualifications in Team tasks. Administrators can start preparation with an audited override.</p>
+          <button className="btn btn-secondary" disabled={busy}>Save coverage rule</button>
+        </form>}
       </div>
       <div><h2>Dish routing</h2><p>Choose where new tickets for each dish should appear.</p>
         <label className="input-group"><span className="input-label">Dish to route</span><select className="input" value={productId} onChange={event => setProductId(event.target.value)}>
@@ -276,6 +288,7 @@ function KitchenSettings({ data, busy, onSave }: { data: KitchenWorkspaceData; b
 }
 
 function applySampleCommand(data: KitchenWorkspaceData, input: Command): KitchenWorkspaceData {
+  if (input.type === 'coverage') return data
   if (input.type === 'hours') return { ...data, stations:data.stations.map(item=>item.id===input.station ? { ...item,schedule_zone:input.zone,opens_at:input.opens,closes_at:input.closes } : item) }
   if (input.type === 'recipe_steps') return { ...data, products: data.products.map(item => item.id === input.product ? { ...item, steps: input.steps } : item) }
   if (input.type === 'step') {
