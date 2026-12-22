@@ -18,6 +18,8 @@ const change = z.discriminatedUnion('action', [
   z.object({ action: z.literal('recipe'), id: z.uuid(), lines: recipe, previous: z.record(z.uuid(), z.number()) }).strict(),
   z.object({ action: z.literal('recipe_options'), id: z.uuid(), version: z.number().int().nonnegative(),
     options: z.object({ variants: z.record(text(120), recipe), modifiers: z.record(z.string().regex(/^\d{1,10}$/), z.record(z.uuid(), deltaAmount)) }).strict() }).strict(),
+  z.object({ action: z.literal('recipe_cost_yield'), id: z.uuid(), percent: z.number().int().min(1).max(100),
+    previous: z.number().int().min(1).max(100).nullable() }).strict(),
   z.object({ action: z.literal('waste'), id: z.uuid(), quantity: quantity.refine(value => value > 0),
     reason: z.enum(['spoiled', 'prep_loss', 'damaged', 'other']),
     note: z.string().trim().max(200).refine(value => !value.includes('\0')), requestId: z.uuid() }).strict(),
@@ -42,6 +44,18 @@ export async function GET(request?: Request) {
     const actor = await inventoryAdmin()
     const db = await createAdminClient()
     const params = request ? new URL(request.url).searchParams : null
+    if (params?.get('view') === 'serving-cost') {
+      const size = params.get('size')
+      const extras = params.getAll('extra')
+      const product = z.uuid().safeParse(params.get('product'))
+      if (!product.success || (size !== null && !text(120).safeParse(size).success) || extras.length > 20 ||
+        extras.some(id => !/^\d{1,10}$/.test(id) || Number(id) > 2147483647)) throw new ApiError('Choose a valid dish, size and extras.')
+      const { data, error } = await db.rpc('inventory_serving_cost', { p_actor: actor.id, p_product: product.data,
+        p_size: size, p_extras: extras.map(Number) })
+      if (error?.code === 'PGRST202') throw new ApiError('Serving estimates are waiting for database setup.', 503)
+      if (error) throw error
+      return NextResponse.json({ data })
+    }
     if (params?.get('view') === 'costs') {
       const result = await db.rpc('inventory_costs', { p_actor: actor.id })
       if (result.error?.code === 'PGRST202') throw new ApiError('Ingredient costs are waiting for database setup.', 503)
@@ -72,6 +86,13 @@ export async function POST(request: Request) {
     if (!input.success) throw new ApiError('Check the names and amounts. Use up to three decimal places.')
     const value = input.data
     const db = await createAdminClient()
+    if (value.action === 'recipe_cost_yield') {
+      const { error } = await db.rpc('save_recipe_cost_yield', { p_actor: actor.id, p_product: value.id,
+        p_percent: value.percent, p_previous: value.previous })
+      if (error?.code === 'PGRST202') throw new ApiError('Serving estimates are waiting for database setup.', 503)
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
     if (value.action === 'recipe_options') {
       const { data, error } = await db.rpc('save_recipe_options', { p_actor: actor.id, p_product: value.id, p_version: value.version, p_options: value.options })
       if (error?.code === 'PGRST202') throw new ApiError('Size and extra recipes are waiting for database setup.', 503)
