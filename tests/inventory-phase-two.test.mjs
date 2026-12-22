@@ -91,3 +91,23 @@ test('option recipes are authorized, frozen on confirmation and accounted for in
   try { await assert.rejects(db.query('select * from public.recipe_option_versions'), /permission denied/) }
   finally { await db.exec('reset role') }
 })
+
+test('POS alternatives account for stock shared with the remaining basket and keep manual confirmation', async () => {
+  const scalar = async (sql, args) => Object.values((await db.query(sql, args)).rows[0])[0]
+  const { waiter, pizza, burger, ingredient } = fixture
+  const category = await scalar("insert into public.categories(name) values('Stock alternatives fixture') returning id")
+  await db.query('update public.products set category_id=$1 where id in ($2,$3)', [category,pizza,burger])
+  const alternate = await scalar("insert into public.products(name,base_price,category_id) values('Tracked alternative',12,$1) returning id", [category])
+  const unknown = await scalar("insert into public.products(name,base_price,category_id) values('Missing recipe',9,$1) returning id", [category])
+  const query = (product, quantity, remaining) => scalar('select public.pos_stock_alternatives($1,$2,$3,$4)', [waiter,product,quantity,JSON.stringify(remaining)])
+  await db.query('insert into public.product_ingredients(product_id,ingredient_id,quantity_used) values($1,$2,80)', [alternate,ingredient])
+  await db.query('update public.ingredients set quantity_available=150 where id=$1', [ingredient])
+  assert.deepEqual((await query(burger,1,[])).map(row=>row.id),[alternate])
+  assert.deepEqual(await query(burger,1,[{product_id:burger,quantity:1}]),[])
+  assert.deepEqual(await query(burger,1,[{product_id:unknown,quantity:1}]),[])
+  assert.deepEqual(await query(burger,1,[{product_id:pizza,quantity:1,variant_label:'Large'}]),[])
+  assert.equal(Number(await scalar('select quantity_available from public.ingredients where id=$1',[ingredient])),150)
+  await db.exec('set role authenticated')
+  try { await assert.rejects(query(burger,1,[]),/permission denied/) }
+  finally { await db.exec('reset role') }
+})
