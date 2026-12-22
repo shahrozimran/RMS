@@ -179,8 +179,10 @@ function TableCard({table,data,busy,send}:{table:FloorTable;data:FloorData;busy:
         {!table.service_logged && <button className="btn btn-secondary btn-sm" disabled={busy} onClick={()=>void send({type:'party',id:table.party_id!,action:'service'})}>Start service</button>}
         <button className="btn btn-secondary btn-sm" disabled={busy || table.has_open_order} onClick={()=>void send({type:'party',id:table.party_id!,action:'depart'})}>Mark departed</button>
       </div>
-      {table.has_open_order && <p className="muted">Close the open order before releasing or moving this table.</p>}
-      {!table.has_open_order && moves.length>0 && <details><summary>Move party</summary><div className="floor-actions">
+      {table.has_open_order && <p className="muted">Close the open order before marking this party departed.</p>}
+      {moves.length>0 && <details><summary>Move party</summary>
+        {table.has_open_order && <p>An open check moves with the party. Finish split checkout first.</p>}
+        <div className="floor-actions">
         <select className="input" aria-label={`New table for party ${table.party_number}`} value={moveTo} onChange={event=>setMoveTo(event.target.value)}>
           <option value="">Choose table</option>{moves.map(item=><option key={item.id} value={item.id}>{item.table_number} · {item.capacity} seats</option>)}</select>
         <button className="btn btn-secondary btn-sm" disabled={busy || !moves.some(item=>item.id===Number(moveTo))}

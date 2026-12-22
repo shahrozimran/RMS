@@ -100,6 +100,37 @@ test('suggestions exclude busy and undersized tables and rank holds, preferred s
   assert.deepEqual(options.map(item=>item.id),[4,3,2,1])
 })
 
+test('moving an open check preserves its total and kitchen status and requires the order owner', async () => {
+  const from = await scalar("insert into public.tables(table_number,capacity) values('Move from',4) returning id")
+  const to = await scalar("insert into public.tables(table_number,capacity) values('Move to',4) returning id")
+  const party = await arrive(3)
+  await partyAction(party,'seat',from)
+  const order = await scalar('select public.save_order($1,$2)', [fixture.waiter, {order_type:'dine_in',table_id:from,
+    items:[{product_id:fixture.burger,quantity:1}]}])
+  const kitchen = () => scalar('select id from public.kitchen_tickets where order_id=$1', [order.id])
+  const before = await kitchen()
+  const stranger = await scalar("insert into public.users(name,username,role_id,password_hash) values('Other waiter','floor_other',3,'fixture') returning id")
+  await assert.rejects(scalar("select public.floor_party_action($1,$2,'move',$3)", [stranger,party,to]), /order owner/)
+  const bill = await scalar('select public.guest_bill_view($1,$2)', [fixture.waiter,order.id])
+  const plan = await scalar("select public.create_guest_bill_plan($1,$2,$3,$4,'equal',2,'[]')", [fixture.waiter,order.id,randomUUID(),bill.version])
+  await assert.rejects(partyAction(party,'move',to), /Finish split checkout/)
+  assert.equal(await tableStatus(from),'occupied')
+  assert.equal(await tableStatus(to),'free')
+  await db.query('update public.guest_bill_plans set cancelled_at=now() where id=$1',[plan.plan.id])
+  const version = await scalar('select bill_version from public.orders where id=$1', [order.id])
+  await partyAction(party,'move',to)
+  await partyAction(party,'move',to)
+  const moved = (await db.query('select table_id,total,status,bill_version from public.orders where id=$1',[order.id])).rows[0]
+  assert.equal(moved.table_id,to)
+  assert.equal(moved.status,'active')
+  assert.equal(Number(moved.total),order.total)
+  assert.equal(moved.bill_version,version+1)
+  assert.equal(await kitchen(),before)
+  assert.equal(await tableStatus(from),'cleaning')
+  assert.equal(await tableStatus(to),'occupied')
+  assert.equal(await scalar("select count(*)::int from public.floor_events where order_id=$1 and table_id=$2 and kind='order_linked'", [order.id,to]),1)
+})
+
 test('a pending QR order cannot carry over from a departed guest to the next party',async()=>{
   const table=await scalar("insert into public.tables(table_number,capacity) values('QR1',2) returning id")
   const token=await scalar('select qr_token from public.tables where id=$1',[table])
