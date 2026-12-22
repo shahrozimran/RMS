@@ -38,7 +38,7 @@ jobs:
           export PGHOST=127.0.0.1 PGPORT=55432 PGUSER="$USER"
           cluster="$(mktemp -d)"
           initdb --auth-local=peer --auth-host=trust "$cluster/db"
-          pg_ctl -D "$cluster/db" -o "-h 127.0.0.1 -p $PGPORT" -l "$cluster/server.log" -w start
+          pg_ctl -D "$cluster/db" -o "-h 127.0.0.1 -p $PGPORT -k $cluster" -l "$cluster/server.log" -w start || { cat "$cluster/server.log"; exit 1; }
           trap 'pg_ctl -D "$cluster/db" -m fast -w stop' EXIT
           createdb rms_test_native
           RMS_TEST_DATABASE_URL="postgres://$PGUSER@$PGHOST:$PGPORT/rms_test_native" node tests/postgres/concurrency.mjs
