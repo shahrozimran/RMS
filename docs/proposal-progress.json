@@ -2,7 +2,7 @@
   "updated": "2026-12-22",
   "timezone": "Asia/Karachi",
   "baselineCommit": "5713925",
-  "productionStatus": "Migrations 019–037 and the Vercel web and worker deployment were verified. Supabase Cron runs operations and review dispatch. The hosted synthetic review passed with embeddings and all seven roles. Advisory pilot enrollment runs through 2026-12-29 12:06:30 UTC, with a limit of five eligible orders and one per hour. Restaurant sample outcomes are pending.",
+  "productionStatus": "Migrations 019–040 were verified in Supabase. Supabase Cron runs operations and review dispatch. The hosted synthetic review passed with embeddings and all seven roles. Advisory pilot enrollment runs through 2026-12-29 12:06:30 UTC, with a limit of five eligible orders and one per hour. Restaurant sample outcomes are pending.",
   "statusMeaning": {
     "planned": "Full acceptance not verified; reuse existing working features where present.",
     "partial_local": "Some foundation evidence exists; full proposal acceptance is still open.",
@@ -43,7 +43,7 @@
         "supabase/migrations/038_operational_domain_events.sql"
       ],
       "openGates": [
-        "Hosted acceptance of new kitchen, floor, purchasing and governed-action events",
+        "Live workflow acceptance of kitchen, floor, purchasing and governed-action events (all nine database triggers installed)",
         "Prediction/decision/outcome record producers",
         "Full KPI wiring and recovery during managed staging load"
       ]
@@ -58,12 +58,13 @@
         "supabase/migrations/020_ingredient_waste.sql",
         "supabase/migrations/039_prepared_order_waste.sql",
         "supabase/migrations/040_recipe_options.sql",
+        "supabase/migrations/041_inventory_costs.sql",
         "components/inventory/InventoryWorkspace.tsx",
         "tests/inventory-phase-two.test.mjs"
       ],
       "openGates": [
-        "Ingredient cost history and recipe costs",
-        "Matching hosted web deployment and authenticated verification of option recipes and prepared cancellations"
+        "Yield and preparation-loss assumptions for costing and costing of sizes and extras",
+        "Hosted costing rollout and authenticated verification of option recipes and prepared cancellations"
       ]
     },
     {

@@ -54,3 +54,18 @@ test('an offer revision invalidates the old draft and receipts add stock once', 
   assert.equal(await scalar('select count(*)::int from public.stock_transactions where reference_id=$1', [purchase]), 2)
   await assert.rejects(change({ action: 'supplier', name: 'Unauthorized' }, fixture.waiter), /denied|required|Forbidden/i)
 })
+
+test('recipe estimates require recent purchase prices in the restaurant currency', async () => {
+  const costs = (actor = fixture.admin) => scalar('select public.inventory_costs($1)', [actor])
+  const pizza = async () => (await costs()).recipes.find(row => row.id === fixture.pizza)
+  assert.equal((await costs()).purchases.length, 2)
+  assert.equal((await pizza()).cost, 1.2)
+  await assert.rejects(costs(fixture.waiter), /Permission|Administrator/)
+  await db.exec("update public.purchase_receipts set recorded_at=now()-interval '31 days'")
+  assert.equal((await pizza()).cost, null)
+  assert.equal((await pizza()).stale, 1)
+  await db.exec("update public.purchase_orders set currency='EUR' where status='received'")
+  const foreign = await costs()
+  assert.equal(foreign.recipes.find(row => row.id === fixture.pizza).missing, 1)
+  assert.equal(foreign.purchases[0].currency, 'EUR')
+})
