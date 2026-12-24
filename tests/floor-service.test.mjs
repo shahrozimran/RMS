@@ -100,7 +100,7 @@ test('suggestions exclude busy and undersized tables and rank holds, preferred s
   assert.deepEqual(options.map(item=>item.id),[4,3,2,1])
 })
 
-test('moving an open check preserves its total and kitchen status and requires the order owner', async () => {
+test('moving a partially paid split preserves the bill, payments and kitchen ticket', async () => {
   const from = await scalar("insert into public.tables(table_number,capacity) values('Move from',4) returning id")
   const to = await scalar("insert into public.tables(table_number,capacity) values('Move to',4) returning id")
   const party = await arrive(3)
@@ -113,22 +113,32 @@ test('moving an open check preserves its total and kitchen status and requires t
   await assert.rejects(scalar("select public.floor_party_action($1,$2,'move',$3)", [stranger,party,to]), /order owner/)
   const bill = await scalar('select public.guest_bill_view($1,$2)', [fixture.waiter,order.id])
   const plan = await scalar("select public.create_guest_bill_plan($1,$2,$3,$4,'equal',2,'[]')", [fixture.waiter,order.id,randomUUID(),bill.version])
-  await assert.rejects(partyAction(party,'move',to), /Finish split checkout/)
+  const [first, second] = plan.plan.bills
+  const pay = (share, key) => scalar('select public.settle_guest_bill($1,$2,$3,$4,$5)', [
+    fixture.waiter,order.id,share.id,key,
+    [{method:'cash',amount:share.due_cents/100,cash_tendered:share.due_cents/100}],
+  ])
+  const paymentKey = randomUUID()
+  const partiallyPaid = await pay(first,paymentKey)
+  await assert.rejects(db.query('update public.orders set table_id=$2 where id=$1',[order.id,to]), /Move this split check from Floor service/)
   assert.equal(await tableStatus(from),'occupied')
   assert.equal(await tableStatus(to),'free')
-  await db.query('update public.guest_bill_plans set cancelled_at=now() where id=$1',[plan.plan.id])
   const version = await scalar('select bill_version from public.orders where id=$1', [order.id])
   await partyAction(party,'move',to)
   await partyAction(party,'move',to)
   const moved = (await db.query('select table_id,total,status,bill_version from public.orders where id=$1',[order.id])).rows[0]
   assert.equal(moved.table_id,to)
-  assert.equal(moved.status,'active')
+  assert.equal(moved.status,'billed')
   assert.equal(Number(moved.total),order.total)
   assert.equal(moved.bill_version,version+1)
   assert.equal(await kitchen(),before)
   assert.equal(await tableStatus(from),'cleaning')
   assert.equal(await tableStatus(to),'occupied')
-  assert.equal(await scalar("select count(*)::int from public.floor_events where order_id=$1 and table_id=$2 and kind='order_linked'", [order.id,to]),1)
+  assert.equal(await scalar("select count(*)::int from public.floor_events where order_id=$1 and table_id=$2 and kind='billed'", [order.id,to]),1)
+  assert.deepEqual((await pay(first,paymentKey)).plan,partiallyPaid.plan)
+  assert.equal(await scalar('select count(*)::int from public.split_check_table_transfer'),0)
+  assert.equal((await pay(second,randomUUID())).order_status,'paid')
+  assert.equal(await scalar('select count(*)::int from public.payments where order_id=$1',[order.id]),2)
 })
 
 test('a pending QR order cannot carry over from a departed guest to the next party',async()=>{

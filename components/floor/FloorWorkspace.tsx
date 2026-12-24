@@ -181,7 +181,7 @@ function TableCard({table,data,busy,send}:{table:FloorTable;data:FloorData;busy:
       </div>
       {table.has_open_order && <p className="muted">Close the open order before marking this party departed.</p>}
       {moves.length>0 && <details><summary>Move party</summary>
-        {table.has_open_order && <p>An open check moves with the party. Finish split checkout first.</p>}
+        {table.has_open_order && <p>Open checks and payments already recorded move with the party.</p>}
         <div className="floor-actions">
         <select className="input" aria-label={`New table for party ${table.party_number}`} value={moveTo} onChange={event=>setMoveTo(event.target.value)}>
           <option value="">Choose table</option>{moves.map(item=><option key={item.id} value={item.id}>{item.table_number} · {item.capacity} seats</option>)}</select>
