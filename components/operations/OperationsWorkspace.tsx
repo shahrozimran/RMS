@@ -20,6 +20,7 @@ const eventLabels: Record<string, string> = {
   floor_visit: 'Table visit', supplier_offer: 'Supplier offer', purchase: 'Purchase', purchase_receipt: 'Stock delivery',
   approved_action: 'Approved action', action_outcome: 'Action outcome',
 }
+const pilotStatus = { scheduled: 'Scheduled', open: 'Open', ended: 'Ended' }
 
 export default function OperationsWorkspace({ initial, preview = false }: { initial: OperationsState; preview?: boolean }) {
   const [data, setData] = useState(initial)
@@ -86,6 +87,13 @@ export default function OperationsWorkspace({ initial, preview = false }: { init
       </section>
       {!preview && <RestaurantDataCheck />}
       {!preview && <OutcomeReport />}
+      {data.pilot && <section className="panel operations-section">
+        <h2>AI review pilot</h2>
+        <p>{pilotStatus[data.pilot.status]} · Ends <LocalDateTime value={data.pilot.ends_at} mode="date"/> at <LocalDateTime value={data.pilot.ends_at}/></p>
+        <p>{data.pilot.enrolled} of {data.pilot.limit} live orders enrolled · {data.pilot.completed} reviews completed · {data.pilot.waiting} awaiting review · {data.pilot.incomplete} incomplete</p>
+        {data.pilot.synthetic_verified && <p>All seven agents passed the separate sample-order check.</p>}
+        {data.pilot.completed === 0 && <p>No live results are available to evaluate yet.</p>}
+      </section>}
       {!preview && <section className="panel operations-section"><h2>Test a plan</h2><p>Compare seating and kitchen policies using simulated service.</p>
         <Link href="/admin/operations/simulation" className="btn btn-secondary">View simulations</Link></section>}
       <details className="panel operations-section"><summary>Feature rollout and recovery</summary>

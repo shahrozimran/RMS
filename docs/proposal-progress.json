@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-22",
+  "updated": "2026-12-24",
   "timezone": "Asia/Karachi",
   "baselineCommit": "5713925",
-  "productionStatus": "Migrations 019–052 were verified in Supabase. Staff handover, withdrawal, section eligibility and base POS stock alternatives are live on Vercel. Production rollback tests covered these workflows. Supabase Cron runs operations and review dispatch. The hosted synthetic review passed with embeddings and all seven roles. Advisory pilot enrollment runs through 2026-12-29 12:06:30 UTC, with a limit of five eligible orders and one per hour. Restaurant sample outcomes are pending.",
+  "productionStatus": "Migrations 019–056 were verified in Supabase and matching web releases are live on Vercel. Configured POS alternatives, private Help Desk feedback, ranked question sources, live operations questions and moving partially paid split checks are available. Production SQL checked the new retrieval sources and tested split settlement and feedback inside a rolled-back transaction. Both hosted workers reported success. The synthetic review verified embeddings and all seven roles. The advisory pilot runs through 2026-12-29 12:06:30 UTC with a limit of five eligible orders and one per hour. As of 24 December no live orders had enrolled.",
   "statusMeaning": {
     "planned": "Full acceptance not verified; reuse existing working features where present.",
     "partial_local": "Some foundation evidence exists; full proposal acceptance is still open.",
@@ -108,12 +108,13 @@
       "evidence": [
         "supabase/migrations/027_floor_service.sql",
         "supabase/migrations/044_floor_order_transfer.sql",
+        "supabase/migrations/056_move_split_checks.sql",
         "components/floor/FloorWorkspace.tsx",
         "tests/floor-service.test.mjs",
         "tests/postgres/concurrency.mjs"
       ],
       "openGates": [
-        "Combined tables and transfer during a split checkout",
+        "Combined tables",
         "Concurrent seating and QR confirmation on managed staging. Native PostgreSQL CI exercises these operations on a disposable database."
       ]
     },
@@ -124,7 +125,7 @@
       "productionVerified": false,
       "owner": "Codex implementation",
       "evidence": ["supabase/migrations/028_guest_bills.sql", "supabase/migrations/052_pos_stock_alternatives.sql", "supabase/migrations/053_configured_pos_alternatives.sql", "components/orders/GuestBills.tsx", "tests/guest-bills.test.mjs", "tests/inventory-phase-two.test.mjs"],
-      "openGates": ["Consented preferences and validated ingredient restrictions", "Hosted checkout concurrency and live acceptance of configured POS alternatives"]
+      "openGates": ["Consented preferences and validated ingredient restrictions", "Checkout concurrency on managed staging and staff acceptance of configured POS alternatives. The production alternatives RPC was verified."]
     },
     {
       "id": "07",
@@ -159,8 +160,8 @@
       "status": "in_progress",
       "productionVerified": false,
       "owner": "Codex implementation",
-      "evidence": ["supabase/migrations/032_question_retrieval.sql", "supabase/migrations/036_graph_question_evidence.sql", "supabase/migrations/054_question_feedback.sql", "app/api/agents/questions/route.ts", "tests/document-review.test.mjs"],
-      "openGates": ["Ranked source blending and broader query intent coverage", "Approved external connector", "Hosted feedback verification and citation evaluation on real questions"]
+      "evidence": ["supabase/migrations/032_question_retrieval.sql", "supabase/migrations/036_graph_question_evidence.sql", "supabase/migrations/054_question_feedback.sql", "supabase/migrations/055_operational_question_facts.sql", "app/api/agents/questions/route.ts", "tests/document-review.test.mjs", "tests/database.test.mjs"],
+      "openGates": ["Approved external connector", "Citation and answer-quality evaluation on real questions"]
     },
     {
       "id": "11",
