@@ -27,5 +27,5 @@ export default function StaffEditOrderPage() {
     router.push(`/staff/orders/${id}`);router.refresh()
   }
   if (!data || data.id !== id) return <WorkspaceLoading error={error} onRetry={() => {setError('');setRetry(r => r+1)}} />
-  return <PosWorkspace key={id} catalog={data.catalog} initialOrder={data.order} onSubmit={submit} />
+  return <PosWorkspace key={id} catalog={data.catalog} initialOrder={data.order} orderId={id} onSubmit={submit} />
 }

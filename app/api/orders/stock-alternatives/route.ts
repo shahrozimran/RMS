@@ -9,7 +9,7 @@ import { createAdminClient } from '@/lib/supabase/server'
 
 const line = z.object({ product_id: z.uuid(), quantity: z.number().int().min(1).max(100),
   variant_label: z.string().max(120).nullable(), selected_modifiers: z.array(z.object({ id: z.number().int().min(1).max(2147483647) }).strict()).max(20) }).strict()
-const body = z.object({ product: z.uuid(), quantity: line.shape.quantity, remaining: z.array(line).max(99) }).strict()
+const body = z.object({ product: z.uuid(), quantity: line.shape.quantity, remaining: z.array(line).max(99), order: z.uuid().optional() }).strict()
 
 export async function POST(request: Request) {
   try {
@@ -19,8 +19,8 @@ export async function POST(request: Request) {
     if (!parsed.success) throw new ApiError('Check the dish and quantities.')
     await rateLimit(`stock-alternatives:${actor!.id}`, 60, 60)
     const db = await createAdminClient()
-    const { data, error } = await db.rpc('pos_stock_alternatives', { p_actor: actor!.id, p_product: parsed.data.product,
-      p_quantity: parsed.data.quantity, p_remaining: parsed.data.remaining })
+    const { data, error } = await db.rpc('pos_configured_alternatives', { p_actor: actor!.id, p_product: parsed.data.product,
+      p_quantity: parsed.data.quantity, p_remaining: parsed.data.remaining, p_order: parsed.data.order ?? null })
     if (error?.code === 'PGRST202') throw new ApiError('Stock alternatives are waiting for database setup.', 503)
     if (error) throw error
     return NextResponse.json({ data })

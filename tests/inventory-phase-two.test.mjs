@@ -111,3 +111,36 @@ test('POS alternatives account for stock shared with the remaining basket and ke
   try { await assert.rejects(query(burger,1,[]),/permission denied/) }
   finally { await db.exec('reset role') }
 })
+
+test('configured alternatives use frozen edit recipes and credit stock already held by the authorized order', async () => {
+  const scalar = async (sql, args) => Object.values((await db.query(sql, args)).rows[0])[0]
+  const { admin, waiter, pizza, burger, ingredient } = fixture
+  const alternate = await scalar("select id from public.products where name='Tracked alternative'")
+  const modifier = await scalar('select id from public.modifiers where product_id=$1', [pizza])
+  await db.query('update public.ingredients set quantity_available=100 where id=$1', [ingredient])
+  const order = await scalar('select public.save_order($1,$2,$3,$4)', [waiter, {
+    order_type: 'takeaway', items: [{ product_id: burger, quantity: 1 }],
+  }, null, 'staff'])
+  const check = (actor, id, lines) => scalar('select public.pos_configured_alternatives($1,$2,1,$3,$4)', [actor,burger,JSON.stringify(lines),id])
+  assert.deepEqual(await check(waiter,null,[]),[])
+  assert.deepEqual((await check(waiter,order.id,[])).map(row=>row.id),[alternate])
+  const other = await scalar("insert into public.users(name,username,role_id,password_hash) values('Alternative check staff','other_stock_staff',3,'fixture') returning id")
+  await assert.rejects(check(other,order.id,[]),/Order not found/)
+  await db.query('update public.ingredients set quantity_available=300 where id=$1', [ingredient])
+  const options = version => scalar('select public.save_recipe_options($1,$2,$3,$4)', [admin,pizza,version,{
+    variants:{Large:{[ingredient]:180}},modifiers:{[modifier]:{[ingredient]:25}},
+  }])
+  await options(3)
+  const choices = await check(waiter,order.id,[{product_id:pizza,quantity:1,variant_label:'Large',selected_modifiers:[{id:modifier}]}])
+  assert.deepEqual(choices.map(row=>row.id),[alternate])
+  assert.ok((await check(waiter,order.id,[])).some(row=>row.id===pizza && row.variant==='Large'))
+  assert.equal(Number(await scalar('select quantity_available from public.ingredients where id=$1',[ingredient])),300)
+  const pizzaOrder = await scalar('select public.save_order($1,$2,$3,$4)', [waiter, {
+    order_type: 'takeaway', items: [{product_id:pizza,quantity:1,variant_label:'Large',selected_modifiers:[{id:modifier}]}],
+  }, null, 'staff'])
+  await scalar('select public.save_recipe_options($1,$2,4,$3)', [admin,pizza,{
+    variants:{Large:{[ingredient]:280}},modifiers:{[modifier]:{[ingredient]:25}},
+  }])
+  const frozen = await check(waiter,pizzaOrder.id,[{product_id:pizza,quantity:1,variant_label:'Large',selected_modifiers:[{id:modifier}]}])
+  assert.deepEqual(frozen.map(row=>row.id),[alternate], 'retained lines must use the confirmed recipe instead of the newly published size')
+})
