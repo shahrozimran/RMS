@@ -10,6 +10,7 @@ export type FloorTable = {
 }
 export type FloorHistory = { id: number; kind: string; occurred_at: string; party_number: number; table_number: string | null }
 export type FloorData = { admin: boolean; actor_id: string; observed_at: string; tables: FloorTable[]; waitlist: FloorParty[];
+  cleaningShift?: 'off_shift' | 'on_break' | 'on_shift';
   history: FloorHistory[]; sections: { name: string; owner_id: string | null }[]; team: { id: string; name: string }[] }
 
 export type FloorCommand =
