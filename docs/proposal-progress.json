@@ -2,7 +2,7 @@
   "updated": "2026-12-22",
   "timezone": "Asia/Karachi",
   "baselineCommit": "5713925",
-  "productionStatus": "Migrations 019–051 were verified in Supabase. Staff handover and withdrawal are live on Vercel. The handover lifecycle passed in a rolled-back production transaction, and authorized read checks passed for administrators and staff. Supabase Cron runs operations and review dispatch. The hosted synthetic review passed with embeddings and all seven roles. Advisory pilot enrollment runs through 2026-12-29 12:06:30 UTC, with a limit of five eligible orders and one per hour. Restaurant sample outcomes are pending.",
+  "productionStatus": "Migrations 019–052 were verified in Supabase. Staff handover, withdrawal, section eligibility and base POS stock alternatives are live on Vercel. Production rollback tests covered these workflows. Supabase Cron runs operations and review dispatch. The hosted synthetic review passed with embeddings and all seven roles. Advisory pilot enrollment runs through 2026-12-29 12:06:30 UTC, with a limit of five eligible orders and one per hour. Restaurant sample outcomes are pending.",
   "statusMeaning": {
     "planned": "Full acceptance not verified; reuse existing working features where present.",
     "partial_local": "Some foundation evidence exists; full proposal acceptance is still open.",
@@ -123,8 +123,8 @@
       "status": "in_progress",
       "productionVerified": false,
       "owner": "Codex implementation",
-      "evidence": ["supabase/migrations/028_guest_bills.sql", "supabase/migrations/052_pos_stock_alternatives.sql", "components/orders/GuestBills.tsx", "tests/guest-bills.test.mjs", "tests/inventory-phase-two.test.mjs"],
-      "openGates": ["Consented preferences and validated ingredient restrictions", "Alternatives for configured or edited baskets", "Hosted checkout concurrency and acceptance of POS alternatives"]
+      "evidence": ["supabase/migrations/028_guest_bills.sql", "supabase/migrations/052_pos_stock_alternatives.sql", "supabase/migrations/053_configured_pos_alternatives.sql", "components/orders/GuestBills.tsx", "tests/guest-bills.test.mjs", "tests/inventory-phase-two.test.mjs"],
+      "openGates": ["Consented preferences and validated ingredient restrictions", "Hosted checkout concurrency and live acceptance of configured POS alternatives"]
     },
     {
       "id": "07",
