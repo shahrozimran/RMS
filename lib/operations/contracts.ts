@@ -16,7 +16,18 @@ export const operationsOverviewSchema = z.object({
   })).max(50),
 })
 export type OperationsOverview = z.infer<typeof operationsOverviewSchema>
-export type OperationsState = { setupRequired: boolean; overview: OperationsOverview | null; modelEnabled: boolean }
+export const pilotProgressSchema = z.object({
+  started_at: z.string().datetime({ offset: true }),
+  ends_at: z.string().datetime({ offset: true }),
+  status: z.enum(['scheduled', 'open', 'ended']),
+  limit: z.number().int().min(1).max(10),
+  enrolled: count,
+  waiting: count,
+  completed: count,
+  incomplete: count,
+  synthetic_verified: z.boolean(),
+}).nullable()
+export type OperationsState = { setupRequired: boolean; overview: OperationsOverview | null; modelEnabled: boolean; pilot?: z.infer<typeof pilotProgressSchema> }
 
 export const operationsCommandSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('capture'), enabled: z.boolean() }).strict(),

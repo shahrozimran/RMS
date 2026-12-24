@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { vector } from '@electric-sql/pglite-pgvector'
 import { createOperationsDatabase, seedOperationsScenario } from './helpers/operations-database.mjs'
 import { processOperationsJob } from '../scripts/operations-worker.mjs'
-import { workerHealth, operationsCommandSchema } from '../lib/operations/contracts.ts'
+import { workerHealth, operationsCommandSchema, pilotProgressSchema } from '../lib/operations/contracts.ts'
 import { hasOpenRouterKey, createOpenRouter } from '../lib/agents/openrouter.ts'
 
 let db, fixture
@@ -31,6 +31,7 @@ test('all foundation tables and privileged RPCs deny anonymous/authenticated bro
       }
       await assert.rejects(query('select public.ops_overview($1)', [fixture.admin]), /permission denied/)
       await assert.rejects(query('select public.ops_claim_job($1)', [worker]), /permission denied/)
+      await assert.rejects(query('select public.rms_pilot_progress($1)', [fixture.admin]), /permission denied/)
     } finally { await db.exec('reset role') }
   }
   await db.exec('set role service_role')
@@ -38,6 +39,27 @@ test('all foundation tables and privileged RPCs deny anonymous/authenticated bro
     await assert.rejects(query("insert into public.operations_features(key) values('injected')"), /permission denied/)
     await assert.rejects(query("select public.ops_emit_event('table','1','table.update','{}','forged')"), /permission denied/)
   } finally { await db.exec('reset role') }
+})
+
+test('pilot progress reports private counts for the scheduled window and verifies seven distinct roles', async () => {
+  const report = actor => scalar('select public.rms_pilot_progress($1)', [actor])
+  assert.equal(await report(fixture.admin), null)
+  await query("insert into public.rms_shadow_pilot_window(started_at,ends_at,max_orders) values(now()-interval '1 hour',now()+interval '1 hour',5)")
+  const roles = ['inventory', 'kitchen', 'order', 'sales', 'staff', 'supervisor', 'tables']
+  await query("insert into public.rms_review_pilots(kind,state,finished_at,result) values('synthetic','completed',now(),$1)", [
+    JSON.stringify({ embeddingsVerified: true, agents: roles.map(() => ({ role: 'inventory' })) }),
+  ])
+  assert.equal((await report(fixture.admin)).synthetic_verified, false)
+  await query("update public.rms_review_pilots set result=$1 where kind='synthetic'", [
+    JSON.stringify({ embeddingsVerified: true, agents: roles.map(role => ({ role })) }),
+  ])
+  await query("insert into public.rms_review_pilots(kind,state,created_at) values('shadow','expired',now()-interval '2 hours'),('shadow','queued',now()),('shadow','stale',now())")
+  const { started_at, ends_at, ...progress } = pilotProgressSchema.parse(await report(fixture.admin))
+  assert.ok(Date.parse(ends_at) > Date.parse(started_at))
+  assert.deepEqual(progress, { status: 'open', limit: 5, enrolled: 2, waiting: 1, completed: 0, incomplete: 1, synthetic_verified: true })
+  await assert.rejects(report(fixture.waiter), { code: '42501' })
+  await query("update public.rms_shadow_pilot_window set ends_at=now()-interval '1 minute'")
+  assert.equal((await report(fixture.admin)).status, 'ended')
 })
 
 test('capture is enabled but unimplemented modules and new model/action features cannot be enabled', async () => {
