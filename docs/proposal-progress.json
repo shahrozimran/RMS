@@ -159,8 +159,8 @@
       "status": "in_progress",
       "productionVerified": false,
       "owner": "Codex implementation",
-      "evidence": ["supabase/migrations/032_question_retrieval.sql", "supabase/migrations/036_graph_question_evidence.sql", "app/api/agents/questions/route.ts", "tests/document-review.test.mjs"],
-      "openGates": ["Ranked source blending and broader query intent coverage", "Approved external connector and question feedback", "Production evidence and citation evaluation on real questions"]
+      "evidence": ["supabase/migrations/032_question_retrieval.sql", "supabase/migrations/036_graph_question_evidence.sql", "supabase/migrations/054_question_feedback.sql", "app/api/agents/questions/route.ts", "tests/document-review.test.mjs"],
+      "openGates": ["Ranked source blending and broader query intent coverage", "Approved external connector", "Hosted feedback verification and citation evaluation on real questions"]
     },
     {
       "id": "11",

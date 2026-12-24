@@ -12,6 +12,8 @@ export type QuestionEntry = {
   model: string | null
   created_at: string
   finished_at: string | null
+  feedback?: boolean | null
+  feedback_at?: string | null
 }
 
 export const questionInput = z.object({ id: z.uuid(), question: z.string().trim().min(5).max(800) }).strict()

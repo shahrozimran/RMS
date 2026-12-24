@@ -25,6 +25,8 @@ export default function AskWorkspace({ preview = false }: { preview?: boolean })
   const [loading, setLoading] = useState(!preview)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [feedbackBusy, setFeedbackBusy] = useState<string | null>(null)
+  const [feedbackNotice, setFeedbackNotice] = useState<{ id: string; message: string; failed: boolean } | null>(null)
   const requestId = useRef<{ question: string; id: string } | null>(null)
 
   const load = useCallback(async () => {
@@ -71,6 +73,26 @@ export default function AskWorkspace({ preview = false }: { preview?: boolean })
     catch { setError('Could not refresh past questions.') }
   }
 
+  async function rateAnswer(id: string, helpful: boolean) {
+    if (feedbackBusy) return
+    setFeedbackBusy(id)
+    setFeedbackNotice(null)
+    try {
+      let update = { id, feedback: helpful, feedback_at: new Date().toISOString() }
+      if (!preview) {
+        const response = await fetch('/api/agents/questions', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, helpful }) })
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || 'Could not save your feedback.')
+        update = result.data
+      }
+      setEntries(current => current.map(entry => entry.id === id ? { ...entry, ...update } : entry))
+      setFeedbackNotice({ id, message: 'Feedback saved.', failed: false })
+    } catch (cause) {
+      setFeedbackNotice({ id, message: cause instanceof Error ? cause.message : 'Could not save your feedback.', failed: true })
+    } finally { setFeedbackBusy(null) }
+  }
+
   return <HelpDeskFrame page="ask" preview={preview}>
     <section className="panel"><div className="panel-heading"><div><h2>What would you like to know?</h2><p>For example, “How many orders are open?” or “What should we do when stock runs low?”</p></div><BookOpen size={20}/></div>
       <div className="help-desk-body">
@@ -85,12 +107,20 @@ export default function AskWorkspace({ preview = false }: { preview?: boolean })
         </form>}
       </div>
     </section>
-    <section className="panel"><div className="panel-heading"><div><h2>Your questions</h2><p>Questions and their answers are saved here. The latest 50 are shown.</p></div>{!preview && <button className="btn btn-secondary btn-sm" onClick={() => void refresh()} disabled={busy || loading}>Refresh</button>}</div>
+    <section className="panel"><div className="panel-heading"><div><h2>Your questions</h2><p>Questions and their answers are saved here. The latest 50 are shown.</p></div>{!preview && <button className="btn btn-secondary btn-sm" onClick={() => void refresh()} disabled={busy || loading || feedbackBusy !== null}>Refresh</button>}</div>
       <div className="help-desk-body help-desk-list">{entries.length ? entries.map(entry => <article key={entry.id} className="intel-finding help-desk-answer">
         <h3>{entry.question}</h3><p>{entry.answer || 'This question is still being checked. If it does not finish, ask again.'}</p>
         <small><LocalDateTime value={entry.created_at} mode="date"/> · <LocalDateTime value={entry.created_at}/> · {preview ? 'Sample answer' : entry.model ? 'AI answer' : entry.status === 'answered' ? 'From saved sources' : entry.status === 'pending' ? 'Waiting for answer' : 'Lookup result'}</small>
         {entry.sources.length > 0 && <details><summary>Where this came from ({entry.sources.length})</summary><ul>{entry.sources.map(source => <li key={source.id}><strong>{source.title}</strong>
           {source.anchor && <small> · {source.anchor}{source.version ? ` · Version ${source.version}` : ''}</small>}<p>{source.excerpt}</p></li>)}</ul></details>}
+        {entry.finished_at && (entry.status === 'answered' || entry.status === 'no_evidence') && <div className="row" role="group" aria-label="Was this answer helpful?">
+          <small>Was this helpful?</small>
+          <button type="button" className="btn btn-secondary btn-sm" aria-pressed={entry.feedback === true} disabled={feedbackBusy !== null}
+            onClick={() => void rateAnswer(entry.id,true)}>Yes</button>
+          <button type="button" className="btn btn-secondary btn-sm" aria-pressed={entry.feedback === false} disabled={feedbackBusy !== null}
+            onClick={() => void rateAnswer(entry.id,false)}>No</button>
+          {feedbackNotice?.id === entry.id && <small role={feedbackNotice.failed ? 'alert' : 'status'}>{feedbackNotice.message}</small>}
+        </div>}
       </article>) : <p className="muted">Your first question will appear here.</p>}</div>
     </section>
   </HelpDeskFrame>
