@@ -72,6 +72,15 @@ try {
   const dish = await scalar(pool, "INSERT INTO public.products(name,base_price) VALUES('Verification transfer',5) RETURNING id")
   const transfer = await scalar(pool, 'SELECT public.save_order($1,$2)', [actor,
     { order_type: 'dine_in', table_id: table, items: [{ product_id: dish, quantity: 1 }] }])
+  const transferBill = await scalar(pool, 'SELECT public.guest_bill_view($1,$2)', [actor, transfer.id])
+  const split = await scalar(pool, "SELECT public.create_guest_bill_plan($1,$2,$3,$4,'equal',2,'[]')",
+    [actor, transfer.id, randomUUID(), transferBill.version])
+  const [paidShare, pendingShare] = split.plan.bills
+  const settleTransferShare = share => scalar(pool, 'SELECT public.settle_guest_bill($1,$2,$3,$4,$5)', [
+    actor, transfer.id, share.id, randomUUID(),
+    JSON.stringify([{ method: 'cash', amount: share.due_cents / 100, cash_tendered: share.due_cents / 100 }]),
+  ])
+  await settleTransferShare(paidShare)
   const checkoutLock = await pool.connect()
   try {
     await checkoutLock.query('BEGIN')
@@ -85,6 +94,8 @@ try {
   }
   await scalar(pool, "SELECT public.floor_party_action($1,$2,'move',$3)", [actor, waiting[0], target])
   assert.equal(await scalar(pool, 'SELECT table_id FROM public.orders WHERE id=$1', [transfer.id]), target)
+  assert.equal((await settleTransferShare(pendingShare)).order_status,'paid')
+  assert.equal(await scalar(pool, 'SELECT count(*)::int FROM public.payments WHERE order_id=$1', [transfer.id]), 2)
 
   // Two staff screens may confirm the same QR request. Check the transaction
   // boundary and stock ledger, including the second request after the lock clears.
@@ -102,5 +113,5 @@ try {
   assert.equal(await scalar(pool, 'SELECT confirmed_order_id FROM public.qr_pending_orders WHERE id=$1', [qr.id]),confirmed.id)
   assert.equal(Number(await scalar(pool, 'SELECT quantity_available FROM public.ingredients WHERE id=$1', [qrStock])),2)
   assert.equal(await scalar(pool, "SELECT count(*)::int FROM public.stock_transactions WHERE reference_id=$1 AND type='deduction'", [confirmed.id]),1)
-  console.log('Native PostgreSQL verified shared stock, checkout races, concurrent seating, open-check transfers and duplicate QR confirmation.')
+  console.log('Native PostgreSQL verified shared stock, checkout races, concurrent seating, split-check transfers and duplicate QR confirmation.')
 } finally { await pool.end() }
