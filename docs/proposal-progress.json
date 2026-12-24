@@ -2,7 +2,7 @@
   "updated": "2026-12-24",
   "timezone": "Asia/Karachi",
   "baselineCommit": "5713925",
-  "productionStatus": "Migrations 019–059 were verified in Supabase. Production checks covered ranked operational evidence, protected feedback, configured POS alternatives, partially paid split transfers, kitchen portion progress availability, the published restaurant graph and pilot counts. Both hosted workers reported success. The synthetic review verified embeddings and all seven roles. The advisory pilot runs through 2026-12-29 12:06:30 UTC with a limit of five eligible orders and one per hour. As of 24 December no live orders had enrolled.",
+  "productionStatus": "Migrations 019–060 were verified in Supabase and matching releases deployed on Vercel. Production checked configured POS alternatives, ranked Help Desk evidence, protected feedback, a published restaurant graph, kitchen portion progress, prepared-food waste, partial procurement receiving, split-check transfers, forecast reporting and pilot counts. Both hosted workers reported success. On 24 December the hosted synthetic retry verified embeddings and all seven roles. The advisory pilot runs through 2026-12-29 12:06:30 UTC with a limit of five eligible orders and one per hour. As of 24 December no live orders had enrolled and forecast reporting had no eligible measurements.",
   "statusMeaning": {
     "planned": "Full acceptance not verified; reuse existing working features where present.",
     "partial_local": "Some foundation evidence exists; full proposal acceptance is still open.",
@@ -64,7 +64,7 @@
         "tests/inventory-phase-two.test.mjs"
       ],
       "openGates": [
-        "Live prepared cancellation workflow during a real service. Signed-in read-only checks passed for recipe options, serving estimates and waste reports."
+        "Staff acceptance of prepared cancellation during a real service. A rolled-back production workflow verified that prepared cancellation records waste and keeps ingredients consumed."
       ]
     },
     {
@@ -135,7 +135,7 @@
       "productionVerified": false,
       "owner": "Codex implementation",
       "evidence": ["supabase/migrations/029_procurement.sql", "supabase/migrations/045_inbound_delivery_horizon.sql", "components/inventory/ProcurementWorkspace.tsx", "tests/procurement.test.mjs"],
-      "openGates": ["Approved external submission connector", "Demand calibrated from live history", "Matching hosted web deployment"]
+      "openGates": ["Approved external submission connector", "Demand calibrated from live history", "Staff acceptance during a real delivery. Rolled-back production tests verified approval, partial receiving, repeated receipt protection and stock reconciliation."]
     },
     {
       "id": "08",
