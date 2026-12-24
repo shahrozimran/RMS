@@ -170,8 +170,8 @@
       "status": "in_progress",
       "productionVerified": false,
       "owner": "Codex implementation",
-      "evidence": ["supabase/migrations/033_agent_handoffs.sql", "components/agents/AgentsWorkspace.tsx", "tests/agent-handoffs.test.mjs"],
-      "openGates": ["Multi-round revision and domain-specific objective and feasibility checks", "Hosted worker and web rollout"]
+      "evidence": ["supabase/migrations/033_agent_handoffs.sql", "components/agents/AgentsWorkspace.tsx", "lib/agents/rag.ts", "tests/agent-handoffs.test.mjs", "tests/database.test.mjs"],
+      "openGates": ["Deeper kitchen, floor and sales feasibility constraints", "Advisory evaluation on real restaurant orders"]
     },
     {
       "id": "12",
