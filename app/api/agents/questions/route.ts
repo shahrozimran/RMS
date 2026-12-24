@@ -13,6 +13,21 @@ import { rateLimit } from '@/lib/api/rate-limit'
 export const maxDuration = 40
 const fields = 'id,question,status,answer,sources,model,created_at,finished_at'
 const migrationMissing = (error?: { code?: string } | null) => ['42P01', 'PGRST205', 'PGRST202'].includes(error?.code ?? '')
+const feedbackInput = z.object({ id: z.uuid(), helpful: z.boolean() }).strict()
+
+export async function PATCH(request: Request) {
+  try {
+    const actor = await requireAgentAdmin()
+    const parsed = feedbackInput.safeParse(await readJson(request, 1024))
+    if (!parsed.success) throw new ApiError('Choose whether the answer was helpful.')
+    await rateLimit(`question-feedback:${actor.id}`, 60, 60)
+    const db = await createAdminClient()
+    const { data, error } = await db.rpc('record_question_feedback', { p_actor: actor.id, p_question: parsed.data.id, p_helpful: parsed.data.helpful })
+    if (migrationMissing(error)) throw new ApiError('Answer feedback is waiting for database setup.', 503)
+    if (error) throw error
+    return NextResponse.json({ data })
+  } catch (error) { return apiError(error) }
+}
 
 export async function GET() {
   try {
