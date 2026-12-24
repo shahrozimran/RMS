@@ -7,7 +7,7 @@ import { evaluateOrder } from '../lib/agents/engine.ts'
 import { createOpenRouter } from '../lib/agents/openrouter.ts'
 import { retrieveRoleKnowledge, runAiReview } from '../lib/agents/rag.ts'
 import { operationsFactsSchema } from '../lib/agents/rag-contracts.ts'
-import { answerQuestion, questionSource } from '../lib/agents/questions.ts'
+import { answerQuestion, questionSource, rankQuestionEvidence } from '../lib/agents/questions.ts'
 
 let db, admin, waiter, manager, product, modifier, ingredient
 const query = async (sql, args = []) => (await db.query(sql, args)).rows
@@ -17,6 +17,16 @@ const payload = (extra = {}) => ({ order_type: 'takeaway', items: [{ product_id:
 const create = (actor = waiter, data = payload()) => rpc('save_order',[actor,JSON.stringify(data)],['uuid','jsonb'])
 const settle = (id,amount=10.5,extra={}) => rpc('settle_order',[waiter,id,JSON.stringify([{method:'cash',amount,cash_tendered:amount}]),extra.code??null,extra.discount??0],['uuid','uuid','jsonb','text','numeric'])
 const stockCount = async id => Number(await scalar('select quantity_available from public.ingredients where id=$1',[id]))
+
+test('question evidence prioritizes relevant records across channels and deduplicates citations', () => {
+  const sources = Array.from({length:9},(_,index)=>({id:`D-${index}`,kind:'document',title:'Shift policy',excerpt:'Clock in before service.'}))
+  const stock = {id:'F-S-buns',kind:'live',title:'Burger buns',excerpt:'Four burger buns on hand.'}
+  const ranked = rankQuestionEvidence('How many burger buns are on hand now?', [...sources,stock], [sources[0]])
+  assert.equal(ranked[0].id,stock.id)
+  assert.equal(ranked.length,8)
+  assert.equal(new Set(ranked.map(item=>item.id)).size,ranked.length)
+  assert.equal(rankQuestionEvidence('What is our shift policy?', [stock,...sources])[0].id,sources[0].id)
+})
 
 test('PostgREST POST helpers that lock the actor are declared volatile and server-only', async () => {
   const names = ['inventory_workspace', 'inventory_question_facts', 'review_document_search', 'question_history_safe',

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireAgentAdmin } from '@/lib/agents/server'
-import { answerQuestion, questionInput, questionSource, type QuestionEntry } from '@/lib/agents/questions'
+import { answerQuestion, questionInput, questionSource, rankQuestionEvidence, type QuestionEntry } from '@/lib/agents/questions'
 import { createOpenRouter, hasOpenRouterKey } from '@/lib/agents/openrouter'
 import { knowledgeHitSchema } from '@/lib/agents/rag-contracts'
 import { redactContacts } from '@/lib/agents/rag'
@@ -76,7 +76,8 @@ export async function POST(request: Request) {
       const model = hasOpenRouterKey() ? createOpenRouter() : null
       const args = { p_actor: actor.id, p_question: question }
       const [{ data, error }, inventory, local, graph] = await Promise.all([
-        db.rpc('help_desk_question_facts', args).abortSignal(signal),
+        db.rpc('operational_question_facts', args).abortSignal(signal).then(response => migrationMissing(response.error)
+          ? db.rpc('help_desk_question_facts', args).abortSignal(signal) : response),
         db.rpc('inventory_question_facts', args).abortSignal(signal),
         db.rpc('review_document_search', args).abortSignal(signal),
         db.rpc('restaurant_graph_question_facts', args).abortSignal(signal),
@@ -85,8 +86,9 @@ export async function POST(request: Request) {
       const currentStock = inventory.error ? [] : z.array(questionSource).max(6).parse(inventory.data)
       const localSources = local.error ? [] : z.array(questionSource).max(5).parse(local.data)
       const graphSources = graph.error ? [] : z.array(questionSource).max(1).parse(graph.data)
-      const sources = [...graphSources, ...currentStock.slice(0, 3), ...localSources.slice(0, 3), ...z.array(questionSource).max(8).parse(data)].slice(0, 8)
-      if (!local.error) retrievalTrace = { version: 2, localReferences: localSources.length, stockFacts: currentStock.length,
+      const evidence = [...graphSources, ...currentStock, ...localSources, ...z.array(questionSource).max(12).parse(data)]
+      let sources = rankQuestionEvidence(question, evidence)
+      if (!local.error) retrievalTrace = { version: 3, localReferences: localSources.length, stockFacts: currentStock.length,
         graphFacts: graphSources.length, externalData: 'not_configured' }
       try {
         if (model) {
@@ -94,7 +96,7 @@ export async function POST(request: Request) {
           const retrieved = await db.rpc('search_agent_knowledge', { p_queries: [{ role: 'all', terms: question, embedding }] }).abortSignal(signal)
           if (retrieved.error) throw new Error('QUESTION_RETRIEVAL_FAILED')
           const hits = z.array(knowledgeHitSchema).max(2).parse(retrieved.data)
-          sources.splice(graphSources.length + Math.min(currentStock.length, 3), 0, ...hits.map(hit => ({ id: `D-${hit.id}`, kind: 'document' as const,
+          sources = rankQuestionEvidence(question, evidence, hits.map(hit => ({ id: `D-${hit.id}`, kind: 'document' as const,
             title: hit.title, excerpt: hit.body, documentId: hit.document_id, chunk: hit.position })))
         }
         result = await answerQuestion(question, sources, sources.some(source => source.library === 'review') ? null : model, signal)
