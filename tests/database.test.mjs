@@ -612,6 +612,19 @@ test('one leased AI review retrieves cited policies and persists all seven valid
     role: task.role, status: 'attention', observation: 'Unverified claim', suggestion: 'Invalid citation', sourceIds: ['invented'],
   })) }) }
   await assert.rejects(runAiReview(job, facts, hits, bogusModel, signal), /UNGROUNDED_AGENT_RESULT/)
+  const stages = []
+  const unresponsiveModel = { ...model, complete: async ({ data }) => {
+    stages.push(data.tasks.map(task => task.role))
+    if (data.tasks[0].role === 'supervisor') {
+      assert.equal(data.handoff.find(result => result.role === 'staff').status, 'attention')
+    }
+    return { results: data.tasks.map(task => ({ role: task.role, status: 'clear', observation: 'Everything is clear.',
+      suggestion: 'Continue service.', sourceIds: [task.sources[0].id] })) }
+  } }
+  const revised = await runAiReview(job, { ...facts, staff_on_shift: 0 }, hits, unresponsiveModel, AbortSignal.timeout(5000))
+  assert.ok(stages[2].includes('staff'))
+  assert.equal(stages.length, 4)
+  assert.match(revised.agents.find(result => result.role === 'staff').observation, /no staff on shift/)
 })
 
 test('AI budget and knowledge revision changes preserve rules without publishing obsolete AI results', async () => {
