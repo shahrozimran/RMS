@@ -1,5 +1,6 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash, randomUUID } from 'node:crypto'
 import { createOperationsDatabase, seedOperationsScenario } from './helpers/operations-database.mjs'
 import { validateRestaurantGraph } from '../lib/operations/graph.mjs'
 
@@ -47,4 +48,31 @@ test('SHACL rejects a relationship without its target and quarantines that revis
   const corrected = await source()
   assert.equal(await publish(corrected, await validateRestaurantGraph(corrected)), true)
   assert.equal((await query('sharing', fixture.ingredient)).rows.length, 1)
+})
+
+test('approved document facts are validated separately from operational recipes and disappear after archival', async () => {
+  const document = randomUUID()
+  const text = 'Fixture burger uses 500 g of shared chicken.'
+  const bytes = Buffer.from(text)
+  const command = input => scalar('select public.review_document_action($1,$2)', [fixture.admin, { ...input, document }])
+  await scalar('select public.review_document_add($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [fixture.admin, document,
+    'Fixture recipe guidance', 'inventory', 'txt', createHash('sha256').update(bytes).digest('hex'), bytes,
+    JSON.stringify([{ anchor: 'Line 1', text }]),
+    JSON.stringify([{ anchor: 'Line 1', product: 'Fixture burger', ingredient: 'Shared chicken', quantity: 500, unit: 'g' }]), []])
+  assert.deepEqual((await source()).reviewed_recipe_facts, [])
+  const candidate = await scalar('select id from public.review_document_candidates where document_id=$1', [document])
+  await command({ action: 'approve_candidate', candidate, product_id: fixture.burger, ingredient_id: fixture.ingredient })
+  assert.deepEqual((await source()).reviewed_recipe_facts, [])
+  await command({ action: 'publish' })
+  const approved = await source()
+  assert.equal(approved.reviewed_recipe_facts[0].normalized_quantity, 500)
+  assert.equal(approved.recipes.find(row => row.product_id === fixture.burger).quantity_used, 91)
+  assert.equal(Object.hasOwn(approved.reviewed_documents[0], 'original'), false)
+  const validation = await validateRestaurantGraph(approved)
+  assert.deepEqual(validation.issues, [])
+  assert.match(validation.triples, /accordingToDocument/)
+  const invalid = await validateRestaurantGraph({ ...approved, reviewed_documents: [] })
+  assert.ok(invalid.issues.some(issue => issue.field === 'accordingToDocument'))
+  await command({ action: 'archive' })
+  assert.deepEqual((await source()).reviewed_recipe_facts, [])
 })

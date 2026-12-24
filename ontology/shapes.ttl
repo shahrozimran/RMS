@@ -21,3 +21,11 @@ rms:IngredientShape a sh:NodeShape ; sh:targetClass rms:Ingredient ;
  sh:property [ sh:path rms:canonicalUnit ; sh:in ("g" "kg" "mL" "L" "pcs" "ml" "l" "oz" "lb" "cups" "pieces" "units") ; sh:minCount 1 ; sh:maxCount 1 ] .
 rms:SupplierOfferShape a sh:NodeShape ; sh:targetClass rms:SupplierOffer ;
  sh:property [ sh:path rms:offeredIngredient ; sh:class rms:Ingredient ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+rms:ReviewedRecipeFactShape a sh:NodeShape ; sh:targetClass rms:ReviewedRecipeFact ;
+ sh:property [ sh:path rms:accordingToDocument ; sh:class rms:ReviewedDocument ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path rms:describesMenuItem ; sh:class rms:MenuItem ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path rms:requiresIngredient ; sh:class rms:Ingredient ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path rms:quantity ; sh:datatype xsd:decimal ; sh:minExclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path rms:canonicalUnit ; sh:minCount 1 ; sh:maxCount 1 ] ;
+ sh:property [ sh:path rms:documentAnchor ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] .
