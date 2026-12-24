@@ -31,7 +31,7 @@ test('question evidence prioritizes relevant records across channels and dedupli
 test('PostgREST POST helpers that lock the actor are declared volatile and server-only', async () => {
   const names = ['inventory_workspace', 'inventory_question_facts', 'review_document_search', 'question_history_safe',
     'agent_handoff_history', 'agent_action_workspace', 'operations_outcomes_report', 'restaurant_graph_question_facts',
-    'recipe_options_workspace', 'inventory_costs', 'inventory_serving_cost']
+    'recipe_options_workspace', 'inventory_costs', 'inventory_serving_cost', 'restaurant_graph_query']
   const functions = await query(`select p.proname, p.provolatile,
     has_function_privilege('authenticated',p.oid,'EXECUTE') as browser,
     has_function_privilege('service_role',p.oid,'EXECUTE') as server
