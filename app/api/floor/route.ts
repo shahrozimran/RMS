@@ -23,10 +23,16 @@ export async function GET() {
     const session = await getSession()
     requirePermission(session,'orders','write')
     const db = await createAdminClient()
-    const { data,error } = await db.rpc('floor_workspace',{p_actor:session!.id})
+    const [{ data,error }, shift] = await Promise.all([
+      db.rpc('floor_workspace',{p_actor:session!.id}),
+      db.from('shifts').select('break_started_at').eq('staff_id',session!.id)
+        .is('clock_out',null).lte('clock_in',new Date().toISOString()).maybeSingle(),
+    ])
     if (missing(error?.code)) return NextResponse.json({ installed:false,data:null },{headers:privateHeaders})
     if (error) throw error
-    return NextResponse.json({installed:true,data},{headers:privateHeaders})
+    if (shift.error) throw shift.error
+    const cleaningShift = !shift.data ? 'off_shift' : shift.data.break_started_at ? 'on_break' : 'on_shift'
+    return NextResponse.json({installed:true,data:{...data,cleaningShift}},{headers:privateHeaders})
   } catch (error) { return apiError(error) }
 }
 
@@ -50,6 +56,10 @@ export async function POST(request:Request) {
       case 'section': response=await db.rpc('floor_set_section_owner',{...actor,p_section:input.section,p_owner:input.owner}); break
     }
     if (missing(response.error?.code)) throw new ApiError('Floor service is waiting for database setup.',503)
+    if (input.type==='clean' && input.action==='start' && response.error?.code==='40001' &&
+      ['The team member is off shift or on break','The assigned team member is no longer eligible for this task'].includes(response.error.message)) {
+      throw new ApiError('Cleaning could not start. Check your shift or end your break, then try again.',409)
+    }
     if (response.error) throw response.error
     return NextResponse.json({success:true},{headers:privateHeaders})
   } catch (error) { return apiError(error) }

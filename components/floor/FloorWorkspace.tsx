@@ -9,7 +9,7 @@ import './floor.css'
 
 const sampleTime = '2026-12-19T14:15:00Z'
 const sample: FloorData = {
-  admin:true,actor_id:'sample-host',observed_at:sampleTime,sections:[{name:'Main room',owner_id:'sample-host'},{name:'Patio',owner_id:null}],
+  admin:true,actor_id:'sample-host',observed_at:sampleTime,cleaningShift:'on_shift',sections:[{name:'Main room',owner_id:'sample-host'},{name:'Patio',owner_id:null}],
   team:[{id:'sample-host',name:'Maya Chen'}],history:[],
   waitlist:[{id:'sample-party',party_number:4,size:3,preferred_section:'Main room',arrived_at:sampleTime,held_table:null}],
   tables:[{id:1,table_number:'01',section:'Main room',capacity:4,status:'free',section_covered:true},
@@ -26,6 +26,11 @@ const messages: Record<string,string> = { arrive:'Party added to the waitlist.',
   move:'Party moved. The previous table needs cleaning.',service:'Service recorded.',depart:'Departure recorded. A cleaning task was created.',
   cancel:'Party cancelled.',no_show:'Party marked as a no show.',start:'Cleaning started.',finish:'Cleaning complete.',section:'Section assignment saved.' }
 type Send = (command:FloorCommand) => Promise<boolean>
+
+function canClaimCleaning(table: FloorTable, actor: string) {
+  return table.cleaning_status==='queued' || table.cleaning_status==='cancelled' ||
+    (table.cleaner_id===actor && (table.cleaning_status==='assigned' || table.cleaning_status==='accepted'))
+}
 
 export default function FloorWorkspace({preview=false}:{preview?:boolean}) {
   const [data,setData]=useState<FloorData|null>(preview ? sample : null)
@@ -70,15 +75,38 @@ export default function FloorWorkspace({preview=false}:{preview?:boolean}) {
     finally { if(!preview) await refresh();sending.current=false;setBusy(false) }
   }
 
+  async function becomeAvailable(onBreak: boolean) {
+    if(sending.current) return
+    sending.current=true
+    setBusy(true);setError('');setNotice('')
+    try {
+      const response = onBreak
+        ? await fetch('/api/team-tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'break',onBreak:false})})
+        : await fetch('/api/shifts',{method:'POST'})
+      if (!response.ok) throw new Error((await response.json()).error || 'Your shift could not be updated.')
+      setNotice(onBreak ? 'Break ended. You can now start cleaning.' : 'Shift started. You can now start cleaning.')
+    } catch(error) { setError(error instanceof Error ? error.message : 'Your shift could not be updated.') }
+    finally { await refresh();sending.current=false;setBusy(false) }
+  }
+
   const locked=busy || Boolean(loadError)
+  const needsShift = data && data.cleaningShift && data.cleaningShift!=='on_shift' &&
+    data.tables.some(table=>table.departed_at && canClaimCleaning(table,data.actor_id))
+  const onBreak = data?.cleaningShift==='on_break'
   return <div className="floor-workspace">
     <div className="workspace-title"><div><h1>Floor service</h1><p>Seat waiting parties and see which tables are ready for the next guests.</p></div>
       {!preview && <button className="btn btn-secondary" onClick={()=>void refresh()}><RefreshCw size={15}/> Refresh</button>}</div>
     {notice && <p className="notice" role="status">{notice}</p>}
-    {(error || loadError) && <p className="notice" role="alert">{error || loadError}{loadError && data ? ' Refresh to resume changes.' : ''}</p>}
+    {(error || loadError) && <p className="alert" role="alert">{error || loadError}{loadError && data ? ' Refresh to resume changes.' : ''}</p>}
     {!installed && <p className="notice">Floor service is waiting for database setup.</p>}
     {!data && installed && !loadError && <p role="status">Opening floor service…</p>}
     {data && <>
+      {needsShift && <div className="floor-actions">
+        <p>{onBreak ? 'End your break to start cleaning.' : 'Clock in to start cleaning.'}</p>
+        <button type="button" className="btn btn-secondary btn-sm" disabled={locked} onClick={()=>void becomeAvailable(onBreak)}>
+          {onBreak ? 'End break' : 'Start your shift'}
+        </button>
+      </div>}
       <div className="floor-summary">
         <span><Users size={17}/> <strong>{data.waitlist.length}{data.waitlist.length===100 ? '+' : ''}</strong> waiting</span>
         <span><Armchair size={17}/> <strong>{data.tables.filter(table=>table.status==='free').length}</strong> available</span>
@@ -162,8 +190,7 @@ function TableCard({table,data,busy,send}:{table:FloorTable;data:FloorData;busy:
   const seated=managed && !table.departed_at
   const cleaning=managed && Boolean(table.departed_at)
   const ownsCleaning=table.cleaner_id===data.actor_id
-  const canStart=table.cleaning_status==='queued' || table.cleaning_status==='cancelled' ||
-    (ownsCleaning && ['assigned','accepted'].includes(table.cleaning_status ?? ''))
+  const canStart=canClaimCleaning(table,data.actor_id)
   const canFinish=table.cleaning_status==='started' && (ownsCleaning || data.admin)
   return <article className="floor-card"><div className="floor-card-top"><h3>Table {table.table_number}</h3>
     <span className={`badge ${table.status==='free' ? 'badge-green' : table.status==='cleaning' ? 'badge-orange' : ''}`}>
@@ -191,7 +218,8 @@ function TableCard({table,data,busy,send}:{table:FloorTable;data:FloorData;busy:
     </>}
     {cleaning && <>
       <p>{table.cleaner_name ? `Cleaner: ${table.cleaner_name}` : 'Cleaning task is open.'}</p>
-      {canStart && <button className="btn btn-primary btn-sm" disabled={busy} onClick={()=>void send({type:'clean',id:table.session_id!,action:'start'})}>Start cleaning</button>}
+      {canStart && <button className="btn btn-primary btn-sm" disabled={busy || data.cleaningShift==='off_shift' || data.cleaningShift==='on_break'}
+        onClick={()=>void send({type:'clean',id:table.session_id!,action:'start'})}>Start cleaning</button>}
       {canFinish && <button className="btn btn-primary btn-sm" disabled={busy} onClick={()=>void send({type:'clean',id:table.session_id!,action:'finish'})}>Finish cleaning</button>}
     </>}
     {!managed && table.status==='occupied' && <p className="muted">Occupancy is managed by the existing table or POS workflow.</p>}

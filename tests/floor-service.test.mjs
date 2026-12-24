@@ -92,6 +92,28 @@ test('moving a party sends the previous table to cleaning and guarded reads keep
   finally { await db.exec('reset role') }
 })
 
+test('a cashier can start cleaning after clocking in or ending a break', async () => {
+  const cashier = await scalar("insert into public.users(name,username,role_id) values('Cleaning cashier','cleaning_cashier',4) returning id")
+  const table = await scalar("insert into public.tables(table_number,capacity) values('Shift cleaning',4) returning id")
+  const party = await arrive(2)
+  await partyAction(party,'seat',table)
+  await partyAction(party,'depart')
+  const current = async () => (await scalar('select public.floor_workspace($1)',[cashier])).tables.find(row=>row.id===table)
+  const {session_id:session} = await current()
+  const action = name => scalar('select public.floor_clean_action($1,$2,$3)',[cashier,session,name])
+  await assert.rejects(action('start'),/off shift or on break/)
+  assert.equal((await current()).cleaning_status,'queued')
+  await db.query('insert into public.shifts(staff_id) values($1)',[cashier])
+  await scalar('select public.staff_set_task_break($1,true)',[cashier])
+  await assert.rejects(action('start'),/off shift or on break/)
+  assert.equal((await current()).cleaning_status,'queued')
+  await scalar('select public.staff_set_task_break($1,false)',[cashier])
+  await action('start')
+  assert.equal((await current()).cleaning_status,'started')
+  await action('finish')
+  assert.equal((await current()).status,'free')
+})
+
 test('suggestions exclude busy and undersized tables and rank holds, preferred sections and coverage',()=>{
   const party={id:'p',size:3,preferred_section:'Main room'}
   const base={status:'free',capacity:4,section:'Patio',section_covered:false}
