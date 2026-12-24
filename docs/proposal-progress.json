@@ -80,11 +80,12 @@
         "supabase/migrations/025_kitchen_station_hours.sql",
         "supabase/migrations/042_kitchen_coverage.sql",
         "supabase/migrations/048_kitchen_forecast_coverage.sql",
+        "supabase/migrations/058_kitchen_serving_progress.sql",
         "components/kitchen/KitchenBoard.tsx",
         "tests/kitchen-board.test.mjs"
       ],
       "openGates": [
-        "Remake handling and partial completion within a multi-serving line",
+        "Remake handling and staff acceptance of the portion progress workflow",
         "Equipment detail and explicit compatible batching",
         "Cross-station cook allocation and forecast validation during a real service",
         "Hosted database concurrency verification"

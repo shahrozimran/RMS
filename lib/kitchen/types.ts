@@ -23,6 +23,7 @@ export type KitchenTicket = {
   order_id: string
   dish: string
   quantity: number
+  prepared_quantity?: number
   variant: string | null
   extras: string[]
   note: string | null
@@ -55,6 +56,7 @@ export type KitchenWorkspaceData = {
   preparation_steps?: boolean
   station_hours?: boolean
   coverage?: boolean
+  serving_progress?: boolean
   stations: KitchenStation[]
   products: { id: string; name: string; station_id: string | null; steps?: string[] }[]
   tickets: KitchenTicket[]

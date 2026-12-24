@@ -11,6 +11,8 @@ const stationTime = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).nullable()
 const commands = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ticket'), id: z.uuid(), version: z.number().int().min(1).max(2147483646),
     action: z.enum(['start', 'ready', 'serve']) }).strict(),
+  z.object({ type: z.literal('portions'), id: z.uuid(), version: z.number().int().min(1).max(2147483646),
+    quantity: z.number().int().min(1).max(2147483647) }).strict(),
   z.object({ type: z.literal('station'), id: z.uuid().nullable(), name: z.string().trim().min(1).max(60).refine(value => !value.includes('\0')),
     capacity: z.number().int().min(1).max(20), accepting: z.boolean() }).strict(),
   z.object({ type: z.literal('route'), product: z.uuid(), station: z.uuid().nullable() }).strict(),
@@ -41,7 +43,8 @@ export async function GET(request: NextRequest) {
     if (station !== null && !z.uuid().safeParse(station).success) throw new ApiError('Choose a valid station.')
     const db = await createAdminClient()
     const parameters = { p_actor: user.id, p_station: station }
-    let { data, error } = await db.rpc('kitchen_coverage_workspace', parameters)
+    let { data, error } = await db.rpc('kitchen_progress_workspace', parameters)
+    if (missingMigration(error?.code)) ({ data, error } = await db.rpc('kitchen_coverage_workspace', parameters))
     if (missingMigration(error?.code)) ({ data, error } = await db.rpc('kitchen_hours_workspace', parameters))
     if (missingMigration(error?.code)) ({ data, error } = await db.rpc('kitchen_preparation_workspace', parameters))
     if (missingMigration(error?.code)) ({ data, error } = await db.rpc('kitchen_planning_workspace', parameters))
@@ -58,7 +61,7 @@ export async function POST(request: Request) {
     const parsed = commands.safeParse(await readJson(request, 4096))
     if (!parsed.success) throw new ApiError('Check the kitchen action and try again.')
     const input = parsed.data
-    const prepAction = input.type === 'plan' || input.type === 'step'
+    const prepAction = input.type === 'plan' || input.type === 'step' || input.type === 'portions'
     if (prepAction && !['Admin', 'Manager'].includes(user.role)) throw new PermissionError('Kitchen preparation access required.')
     if (input.type !== 'ticket' && !prepAction && (user.role !== 'Admin' || user.authType !== 'admin')) throw new PermissionError('Administrator required.')
     await rateLimit(`kitchen-action:${user.id}`, 120, 60)
@@ -67,6 +70,7 @@ export async function POST(request: Request) {
     let result
     switch (input.type) {
       case 'ticket': result = await db.rpc('kitchen_advance_ticket', { ...actor, p_ticket: input.id, p_version: input.version, p_action: input.action }); break
+      case 'portions': result = await db.rpc('kitchen_set_prepared_quantity', { ...actor, p_ticket: input.id, p_version: input.version, p_quantity: input.quantity }); break
       case 'station': result = await db.rpc('kitchen_save_station', { ...actor, p_id: input.id, p_name: input.name, p_capacity: input.capacity, p_accepting: input.accepting }); break
       case 'route': result = await db.rpc('kitchen_route_product', { ...actor, p_product: input.product, p_station: input.station }); break
       case 'duration': result = await db.rpc('kitchen_set_expected_minutes', { ...actor, p_station: input.station, p_minutes: input.minutes }); break
