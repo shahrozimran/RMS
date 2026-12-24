@@ -25,6 +25,31 @@ export const questionSource = z.object({
   version: z.number().int().positive().optional(), observedAt: z.string().datetime({ offset: true }).optional(),
 }).strict()
 
+const commonTerms = new Set([
+  'about', 'and', 'are', 'can', 'could', 'does', 'for', 'from', 'have', 'how', 'many', 'much', 'now', 'our', 'please',
+  'restaurant', 'show', 'should', 'the', 'this', 'today', 'what', 'when', 'where', 'which', 'with', 'would', 'you',
+])
+function terms(value: string) {
+  return new Set((value.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [])
+    .filter(term => !commonTerms.has(term)).map(term => term.replace(/ies$/, 'y').replace(/s$/, '')))
+}
+
+export function rankQuestionEvidence(question: string, sources: Citation[], semantic: Citation[] = []): Citation[] {
+  const query = terms(question)
+  const policyIntent = /\b(policy|policies|procedure|rule|rules|should|instructions)\b/i.test(question)
+  const currentIntent = /\b(now|current|currently|today|on hand|on shift|open|available|how many|how much)\b/i.test(question)
+  const semanticRank = new Map(semantic.map((source, index) => [source.id, 2 / (index + 1)]))
+  const unique = new Map<string, Citation>()
+  for (const source of [...sources, ...semantic]) unique.set(source.id, source)
+  return [...unique.values()].map(source => {
+    const title = terms(source.title)
+    const excerpt = terms(source.excerpt)
+    const match = [...query].reduce((score, term) => score + (title.has(term) ? 3 : excerpt.has(term) ? 1 : 0), 0)
+    const intentBoost = source.kind === 'document' ? (policyIntent ? 2 : 0) : (currentIntent ? 2 : 0)
+    return { source, score: match + intentBoost + (semanticRank.get(source.id) ?? 0) }
+  }).sort((a, b) => b.score - a.score).slice(0, 8).map(item => item.source)
+}
+
 type Answer = Pick<QuestionEntry, 'status' | 'answer' | 'sources' | 'model'>
 const noEvidence: Answer = {
   status: 'no_evidence', answer: 'I could not find enough information in the restaurant records or saved policies to answer that. Try a more specific question or add a relevant policy.', sources: [], model: null,
