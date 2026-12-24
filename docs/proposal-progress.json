@@ -2,7 +2,7 @@
   "updated": "2026-12-24",
   "timezone": "Asia/Karachi",
   "baselineCommit": "5713925",
-  "productionStatus": "Migrations 019–056 were verified in Supabase and matching web releases are live on Vercel. Configured POS alternatives, private Help Desk feedback, ranked question sources, live operations questions and moving partially paid split checks are available. Production SQL checked the new retrieval sources and tested split settlement and feedback inside a rolled-back transaction. Both hosted workers reported success. The synthetic review verified embeddings and all seven roles. The advisory pilot runs through 2026-12-29 12:06:30 UTC with a limit of five eligible orders and one per hour. As of 24 December no live orders had enrolled.",
+  "productionStatus": "Migrations 019–057 were verified in Supabase. Configured POS alternatives, private Help Desk feedback, ranked question sources, live operations questions and moving partially paid split checks are live on Vercel. Production SQL checked the new retrieval sources and tested split settlement and feedback inside a rolled-back transaction. Both hosted workers reported success. The synthetic review verified embeddings and all seven roles. The advisory pilot runs through 2026-12-29 12:06:30 UTC with a limit of five eligible orders and one per hour. As of 24 December no live orders had enrolled.",
   "statusMeaning": {
     "planned": "Full acceptance not verified; reuse existing working features where present.",
     "partial_local": "Some foundation evidence exists; full proposal acceptance is still open.",
@@ -197,7 +197,7 @@
       "productionVerified": false,
       "owner": "Codex implementation",
       "evidence": ["simulation/restaurant.py", "simulation/test_restaurant.py", "components/operations/SimulationResults.tsx"],
-      "openGates": ["Measured calibration and replay of real operational decisions", "Custom scenario execution and hosted web rollout"]
+      "openGates": ["Measured calibration and replay of real operational decisions"]
     },
     {
       "id": "15",
@@ -214,7 +214,7 @@
       "status": "in_progress",
       "productionVerified": false,
       "owner": "Codex implementation",
-      "evidence": ["scripts/verify-agent-provider.mjs", "docs/AGENT_RAG.md"],
+      "evidence": ["scripts/verify-agent-provider.mjs", "docs/AGENT_RAG.md", "supabase/migrations/057_pilot_progress.sql", "tests/operations.test.mjs"],
       "openGates": ["Document embedding coverage and permission/freshness evaluation", "Eligible live order samples and KPI review after the scheduled pilot window"]
     }
   ],

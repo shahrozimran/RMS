@@ -191,10 +191,18 @@ class Restaurant(Model):
                 "cook_workload_gap": max(cook.busy_minutes for cook in self.cooks) - min(cook.busy_minutes for cook in self.cooks)}
 
 
-def compare(name, seeds):
+def compare(name, seeds, overrides=None):
     if name not in SCENARIOS or not 1 <= len(seeds) <= 30:
         raise ValueError("Choose a known scenario and 1–30 seeds")
-    scenario = SCENARIOS[name]
+    scenario = replace(SCENARIOS[name], **(overrides or {}))
+    if not 1 <= scenario.minutes <= 720 or not 0 <= scenario.arrival_chance <= 1:
+        raise ValueError("Simulation duration must be 1–720 minutes and arrival probability must be 0–1")
+    if not 1 <= scenario.cooks <= 20 or not 1 <= scenario.cleaning_minutes <= 120:
+        raise ValueError("Choose 1–20 cooks and a cleaning time of 1–120 minutes")
+    if not all(0 <= value <= 10000 for value in (scenario.starting_buns, scenario.incoming_buns)):
+        raise ValueError("Choose a stock quantity of 0–10,000 buns")
+    if not 0 <= scenario.delivery_time <= 720 or not 0 <= scenario.outage_start <= scenario.outage_end <= 720:
+        raise ValueError("Choose valid delivery and outage times between minutes 0 and 720")
     trials = []
     for seed in seeds:
         pair = {"seed": seed}
@@ -219,5 +227,19 @@ if __name__ == "__main__":
     parser.add_argument("--scenario", choices=SCENARIOS, default="peak-burgers")
     parser.add_argument("--trials", type=int, choices=range(1, 31), default=10)
     parser.add_argument("--seed", type=int, default=80)
+    parser.add_argument("--minutes", type=int, help="Duration of the service")
+    parser.add_argument("--arrival-chance", type=float, help="Probability of a party arriving each minute")
+    parser.add_argument("--cooks", type=int, help="Number of cooks")
+    parser.add_argument("--starting-buns", type=int, help="Initial buns on hand")
+    parser.add_argument("--incoming-buns", type=int, help="Buns delivered during the run")
+    parser.add_argument("--delivery-time", type=int, help="Minute when the supplier delivery arrives")
+    parser.add_argument("--outage-start", type=int, help="Minute when the first station closes")
+    parser.add_argument("--outage-end", type=int, help="Minute when the first station reopens")
+    parser.add_argument("--cleaning-minutes", type=int, help="Minutes required to clean one table")
     args = parser.parse_args()
-    print(json.dumps(compare(args.scenario, list(range(args.seed, args.seed + args.trials)))))
+    overrides = {key: value for key, value in vars(args).items() if key in Scenario.__dataclass_fields__ and value is not None}
+    try:
+        result = compare(args.scenario, list(range(args.seed, args.seed + args.trials)), overrides)
+    except ValueError as error:
+        parser.error(str(error))
+    print(json.dumps(result))
