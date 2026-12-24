@@ -8,6 +8,7 @@ import { pollVisible } from '@/lib/utils/poll'
 import './kitchen.css'
 
 type Command = { type: 'ticket'; id: string; version: number; action: TicketAction }
+  | { type: 'portions'; id: string; version: number; quantity: number }
   | { type: 'station'; id: string | null; name: string; capacity: number; accepting: boolean }
   | { type: 'route'; product: string; station: string | null }
   | { type: 'duration'; station: string; minutes: number | null }
@@ -24,7 +25,7 @@ const columns = [
 ] as const
 
 const sample: KitchenWorkspaceData = {
-  access: 'admin', planning: true, preparation_steps: true, station_hours: true,
+  access: 'admin', planning: true, preparation_steps: true, station_hours: true, serving_progress: true,
   stations: [{ id: 'sample-main', name: 'Main kitchen', capacity: 1, accepting_work: true, is_default: true },
     { id: 'sample-oven', name: 'Pizza oven', capacity: 2, accepting_work: true, is_default: false }],
   products: [{ id: 'sample-burger', name: 'Chicken burger', station_id: null },
@@ -86,7 +87,8 @@ export default function KitchenBoard({ preview = false }: { preview?: boolean })
       }
       setNotice(input.type === 'ticket' ? { start: 'Preparation started.', ready: 'Dish marked ready.', serve: 'Handover recorded.' }[input.action]
         : { station: 'Station saved.', route: 'Dish routing saved for new tickets.', duration: 'Prep estimate saved.', plan: 'Ticket plan saved.',
-          step: 'Prep step completed.', recipe_steps: 'Prep steps saved for new tickets.', hours: 'Station hours saved.', coverage: 'Station coverage rule saved.' }[input.type])
+          step: 'Prep step completed.', recipe_steps: 'Prep steps saved for new tickets.', hours: 'Station hours saved.',
+          coverage: 'Station coverage rule saved.', portions: 'Portions recorded.' }[input.type])
     } catch (error) {
       setActionError(error instanceof Error ? error.message : 'This change could not be saved.')
       if (!preview) await refresh(stationId)
@@ -133,6 +135,7 @@ export default function KitchenBoard({ preview = false }: { preview?: boolean })
             planning={data.planning === true} orderTickets={data.tickets.filter(other => other.order_id === ticket.order_id && other.id !== ticket.id)}
             onPlan={(priority, dependency) => void command({ type: 'plan', id: ticket.id, version: ticket.version, priority, dependency })}
             onStep={position => void command({ type: 'step', id: ticket.id, version: ticket.version, position })}
+            onPortions={data.serving_progress ? quantity => void command({ type: 'portions', id: ticket.id, version: ticket.version, quantity }) : undefined}
             occupied={preview ? data.tickets.filter(item => item.station_id === ticket.station_id && item.status === 'preparing').length : undefined}
             busy={busy || Boolean(loadError)} onAction={action => void command({ type: 'ticket', id: ticket.id, version: ticket.version, action })}/>)
             : <p className="muted">No dishes {state === 'queued' ? 'waiting' : state === 'preparing' ? 'in preparation' : 'ready'}.</p>}</div>
@@ -143,10 +146,11 @@ export default function KitchenBoard({ preview = false }: { preview?: boolean })
   </div>
 }
 
-function Ticket({ ticket, station, allowPrep, occupied, busy, planning, orderTickets, onPlan, onStep, onAction }: {
+function Ticket({ ticket, station, allowPrep, occupied, busy, planning, orderTickets, onPlan, onStep, onPortions, onAction }: {
   ticket: KitchenTicket; station?: KitchenStation; allowPrep: boolean; occupied?: number; busy: boolean;
   planning: boolean; orderTickets: KitchenTicket[]; onPlan: (priority: boolean, dependency: string | null) => void;
   onStep: (position: number) => void;
+  onPortions?: (quantity: number) => void;
   onAction: (action: TicketAction) => void
 }) {
   const place = ticket.table_number ? `Table ${ticket.table_number}` : { dine_in: 'Dine in', takeaway: 'Takeaway', delivery: 'Delivery' }[ticket.order_type]
@@ -160,6 +164,8 @@ function Ticket({ ticket, station, allowPrep, occupied, busy, planning, orderTic
   const full = action === 'start' && station && (occupied ?? station.busy_slots ?? 0) >= station.capacity
   const blocked = action === 'start' && ticket.dependency_pending === true
   const step = ticket.steps?.find(item => !item.completed_at)
+  const prepared = ticket.prepared_quantity ?? 0
+  const trackPortions = onPortions && ticket.quantity > 1 && action === 'ready'
   return <article className="kitchen-ticket">
     <div className="kitchen-ticket-meta"><span>{place}</span><span>#{ticket.order_id.slice(-6).toUpperCase()}</span></div>
     <h3>{ticket.quantity} × {ticket.dish}</h3>
@@ -173,7 +179,17 @@ function Ticket({ ticket, station, allowPrep, occupied, busy, planning, orderTic
       <li key={item.position}>{item.label} · {item.completed_at ? 'Done' : item.started_at ? 'In progress' : 'Waiting'}</li>)}</ol>}
     {allowPrep && action === 'ready' && step && <button className="btn btn-primary" disabled={busy || !step.started_at} onClick={() => onStep(step.position)}>
       <Check size={15}/> Complete {step.label}</button>}
-    {(allowPrep || action === 'serve') && !(action === 'ready' && step) && <button className="btn btn-primary" disabled={busy || paused || closed || full || blocked || needsCook} onClick={() => onAction(action)}>
+    {allowPrep && trackPortions && <form className="kitchen-plan-form" key={ticket.version} onSubmit={event => {
+      event.preventDefault()
+      onPortions(Number(new FormData(event.currentTarget).get('prepared')))
+    }}>
+      <label className="input-group"><span className="input-label">Total portions prepared ({prepared} of {ticket.quantity} saved)</span>
+        <input className="input" type="number" name="prepared" required min={prepared + 1}
+          max={step ? ticket.quantity - 1 : ticket.quantity} defaultValue={Math.min(prepared + 1, ticket.quantity)}
+          disabled={busy || (Boolean(step) && prepared === ticket.quantity - 1)}/></label>
+      <button className="btn btn-secondary" disabled={busy || (Boolean(step) && prepared === ticket.quantity - 1)}>Save portions</button>
+    </form>}
+    {(allowPrep || action === 'serve') && !(action === 'ready' && (step || trackPortions)) && <button className="btn btn-primary" disabled={busy || paused || closed || full || blocked || needsCook} onClick={() => onAction(action)}>
       {action === 'start' ? <Play size={15}/> : <Check size={15}/>} {blocked ? 'Waiting for prerequisite' : paused ? 'Station paused' : closed ? 'Outside prep hours' : full ? 'Station busy' : needsCook ? 'Qualified manager needed' : label}
     </button>}
     {planning && allowPrep && ticket.status === 'queued' && <details><summary>Plan this dish</summary>
@@ -289,6 +305,12 @@ function KitchenSettings({ data, busy, onSave }: { data: KitchenWorkspaceData; b
 }
 
 function applySampleCommand(data: KitchenWorkspaceData, input: Command): KitchenWorkspaceData {
+  if (input.type === 'portions') {
+    const ticket = data.tickets.find(item => item.id === input.id)
+    if (ticket && input.quantity === ticket.quantity) return applySampleCommand(data, { type: 'ticket', id: input.id, version: input.version, action: 'ready' })
+    return { ...data, tickets: data.tickets.map(item => item.id === input.id
+      ? { ...item, prepared_quantity: input.quantity, version: item.version + 1 } : item) }
+  }
   if (input.type === 'coverage') return data
   if (input.type === 'hours') return { ...data, stations:data.stations.map(item=>item.id===input.station ? { ...item,schedule_zone:input.zone,opens_at:input.opens,closes_at:input.closes } : item) }
   if (input.type === 'recipe_steps') return { ...data, products: data.products.map(item => item.id === input.product ? { ...item, steps: input.steps } : item) }
@@ -316,6 +338,7 @@ function applySampleCommand(data: KitchenWorkspaceData, input: Command): Kitchen
   const status = { start: 'preparing', ready: 'ready', serve: 'served' } as const
   return { ...data, tickets: data.tickets.map(item => item.id === input.id ? { ...item, status: status[input.action], version: item.version + 1,
     started_at: input.action === 'start' ? now : item.started_at, ready_at: input.action === 'ready' ? now : item.ready_at,
+    prepared_quantity: input.action === 'ready' ? item.quantity : item.prepared_quantity,
     served_at: input.action === 'serve' ? now : item.served_at } : (input.action !== 'start' && item.depends_on === input.id)
       ? { ...item, dependency_pending: false } : item) }
 }

@@ -19,6 +19,36 @@ before(async () => {
 })
 after(async () => { await db?.close() })
 
+test('recording prepared portions preserves the station slot and alerts only when the whole line is ready', async () => {
+  const station = await scalar('select public.kitchen_save_station($1,null,$2,1,true)', [fixture.admin, 'Serving progress station'])
+  await scalar('select public.kitchen_route_product($1,$2,$3)', [fixture.admin, fixture.burger, station])
+  try {
+    const order = await save([line(fixture.burger, 3)])
+    const current = async () => (await scalar('select public.kitchen_progress_workspace($1,$2)', [manager, station]))
+      .tickets.find(ticket => ticket.order_id === order.id)
+    const alertCount = id => scalar("select count(*)::int from public.team_alerts where system_ref='kitchen-ready:'||$1", [id])
+    const queued = await current()
+    await transition(manager, queued, 'start')
+    const started = await current()
+    const prepare = (actor, version, quantity) => scalar('select public.kitchen_set_prepared_quantity($1,$2,$3,$4)',
+      [actor, started.id, version, quantity])
+    await assert.rejects(prepare(fixture.waiter, started.version, 1), { code: '42501' })
+    await prepare(manager, started.version, 2)
+    await prepare(manager, started.version, 2)
+    const partial = await current()
+    assert.equal(partial.prepared_quantity, 2)
+    assert.equal(partial.version, started.version + 1)
+    assert.equal(partial.status, 'preparing')
+    assert.equal(await alertCount(started.id), 0)
+    await assert.rejects(prepare(manager, partial.version, 1), { code: '22023' })
+    await prepare(manager, partial.version, 3)
+    assert.equal((await current()).status, 'ready')
+    assert.equal((await current()).prepared_quantity, 3)
+    assert.equal(await alertCount(started.id), 1)
+    await transition(fixture.waiter, await current(), 'serve')
+  } finally { await scalar('select public.kitchen_route_product($1,$2,null)', [fixture.admin, fixture.burger]) }
+})
+
 test('qualified coverage is opt-in and checks the shift and break on each preparation start', async () => {
   const station = await scalar('select public.kitchen_save_station($1,null,$2,2,true)', [fixture.admin, 'Coverage test station'])
   await scalar('select public.kitchen_route_product($1,$2,$3)', [fixture.admin, fixture.burger, station])
