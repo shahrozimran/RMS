@@ -15,7 +15,9 @@ export async function GET(request: Request) {
     const days = Number(new URL(request.url).searchParams.get('days') ?? 30)
     if (![7, 30, 90].includes(days)) throw new ApiError('Choose a 7, 30 or 90 day period.')
     const db = await createAdminClient()
-    const { data, error } = await db.rpc('operations_outcomes_report', { p_actor: actor.id, p_days: days })
+    const args = { p_actor: actor.id, p_days: days }
+    let { data, error } = await db.rpc('operations_measured_outcomes', args)
+    if (['PGRST202', '42883'].includes(error?.code ?? '')) ({ data, error } = await db.rpc('operations_outcomes_report', args))
     if (error?.code === 'PGRST202') throw new ApiError('Outcome reports are waiting for database setup.', 503)
     if (error) throw error
     const demand = evaluateDemand(data.daily_demand)

@@ -188,8 +188,8 @@
       "status": "in_progress",
       "productionVerified": false,
       "owner": "Codex implementation",
-      "evidence": ["supabase/migrations/035_operational_outcomes.sql", "components/operations/OutcomeReport.tsx", "tests/demand-outcomes.test.mjs"],
-      "openGates": ["Per-agent prediction and outcome coverage, censored demand and model promotion", "Real history, hosted worker and web rollout"]
+      "evidence": ["supabase/migrations/035_operational_outcomes.sql", "supabase/migrations/060_kitchen_forecast_outcomes.sql", "components/operations/OutcomeReport.tsx", "tests/demand-outcomes.test.mjs"],
+      "openGates": ["Additional agent prediction and outcome coverage, censored demand and model promotion", "Real history for reliable comparisons"]
     },
     {
       "id": "14",
