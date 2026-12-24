@@ -143,8 +143,8 @@
       "status": "in_progress",
       "productionVerified": false,
       "owner": "Codex implementation",
-      "evidence": ["supabase/migrations/030_validated_graph.sql", "supabase/migrations/059_authorized_graph_query.sql", "lib/operations/graph.mjs", "ontology/shapes.ttl", "tests/restaurant-graph.test.mjs"],
-      "openGates": ["Additional operational entities and approved document facts", "Long-run revision retention under real restaurant load"]
+      "evidence": ["supabase/migrations/030_validated_graph.sql", "supabase/migrations/059_authorized_graph_query.sql", "supabase/migrations/061_reviewed_document_graph.sql", "lib/operations/graph.mjs", "ontology/shapes.ttl", "tests/restaurant-graph.test.mjs"],
+      "openGates": ["Additional operational entities and supplier and policy fact mappings", "Long-run revision retention under real restaurant load"]
     },
     {
       "id": "09",
@@ -153,7 +153,7 @@
       "productionVerified": false,
       "owner": "Codex implementation",
       "evidence": ["supabase/migrations/031_document_review.sql", "lib/operations/document-extractor.mjs", "components/agents/DocumentReview.tsx", "tests/document-review.test.mjs"],
-      "openGates": ["Managed malware screening and hosted extraction verification", "Supplier and policy fact mappings and graph integration"]
+      "openGates": ["Managed malware screening and hosted extraction verification", "Supplier and policy fact mappings. Approved recipe facts have dedicated graph validation."]
     },
     {
       "id": "10",
