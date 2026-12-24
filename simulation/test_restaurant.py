@@ -4,6 +4,16 @@ from simulation.restaurant import SCENARIOS, compare
 
 
 class RestaurantTest(unittest.TestCase):
+    def test_custom_inputs_are_bounded_and_reproducible(self):
+        overrides = {"cooks": 4, "delivery_time": 5, "minutes": 30, "incoming_buns": 10, "starting_buns": 0}
+        result = compare("peak-burgers", [81, 82], overrides)
+        self.assertEqual(result, compare("peak-burgers", [81, 82], overrides))
+        self.assertEqual({key: result["inputs"][key] for key in overrides}, overrides)
+        self.assertEqual(result["trials"][0]["baseline"]["buns_received"], 10)
+        for invalid in ({"cooks": 0}, {"minutes": 721}, {"arrival_chance": float("nan")}, {"outage_start": 100}):
+            with self.assertRaises(ValueError):
+                compare("peak-burgers", [81], invalid)
+
     def test_paired_runs_are_reproducible(self):
         first = compare("peak-burgers", [12, 13, 14])
         self.assertEqual(first, compare("peak-burgers", [12, 13, 14]))
