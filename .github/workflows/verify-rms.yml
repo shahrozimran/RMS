@@ -43,13 +43,23 @@ jobs:
           createdb rms_test_native
           RMS_TEST_DATABASE_URL="postgres://$PGUSER@$PGHOST:$PGPORT/rms_test_native" node tests/postgres/concurrency.mjs
           pg_dump -Fc -f "$cluster/backup.dump" rms_test_native
+          test -s "$cluster/backup.dump"
           createdb rms_test_restored
+          restore_start=$SECONDS
           pg_restore --exit-on-error --dbname=rms_test_restored "$cluster/backup.dump"
-          for query in 'select count(*) from public.operations_events' 'select count(*) from public.payments' "select quantity_available from public.ingredients where name='Verification buns'"; do
+          for query in \
+            'select count(*) from public.operations_events' \
+            "select md5(string_agg(row_to_json(o)::text, ',' order by id)) from public.orders o" \
+            "select md5(string_agg(row_to_json(p)::text, ',' order by id)) from public.payments p" \
+            "select md5(string_agg(row_to_json(m)::text, ',' order by order_id,ingredient_id)) from public.order_stock_movements m" \
+            "select quantity_available from public.ingredients where name='Checkout test stock'" \
+            "select has_function_privilege('authenticated','public.settle_order(uuid,uuid,jsonb,text,numeric)','EXECUTE')"; do
             original="$(psql -X -At -d rms_test_native -c "$query")"
             restored="$(psql -X -At -d rms_test_restored -c "$query")"
             test "$original" = "$restored"
           done
+          test "$(psql -X -At -d rms_test_restored -c "select has_function_privilege('authenticated','public.settle_order(uuid,uuid,jsonb,text,numeric)','EXECUTE')")" = f
+          echo "Native backup restored in $((SECONDS - restore_start)) seconds and verified for orders, payments, inventory movements and access controls."
   simulation:
     runs-on: ubuntu-latest
     steps:

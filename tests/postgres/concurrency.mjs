@@ -7,7 +7,7 @@ import pg from 'pg'
 const database = new URL(process.env.RMS_TEST_DATABASE_URL)
 assert.ok(['127.0.0.1', 'localhost'].includes(database.hostname))
 assert.match(database.pathname, /^\/rms_test_[a-z0-9_]+$/)
-const pool = new pg.Pool({ connectionString: database.href, max: 4, statement_timeout: 12000, application_name: 'rms-native-verification' })
+const pool = new pg.Pool({ connectionString: database.href, max: 16, statement_timeout: 12000, application_name: 'rms-native-verification' })
 const scalar = async (client, sql, args = []) => Object.values((await client.query(sql, args)).rows[0])[0]
 
 async function compete(sql, first, second, conflict) {
@@ -113,5 +113,35 @@ try {
   assert.equal(await scalar(pool, 'SELECT confirmed_order_id FROM public.qr_pending_orders WHERE id=$1', [qr.id]),confirmed.id)
   assert.equal(Number(await scalar(pool, 'SELECT quantity_available FROM public.ingredients WHERE id=$1', [qrStock])),2)
   assert.equal(await scalar(pool, "SELECT count(*)::int FROM public.stock_transactions WHERE reference_id=$1 AND type='deduction'", [confirmed.id]),1)
+
+  const stationCount = 8
+  const busyStock = await scalar(pool, "INSERT INTO public.ingredients(name,unit,quantity_available) VALUES('Checkout test stock','pcs',$1) RETURNING id", [stationCount])
+  const busyDish = await scalar(pool, "INSERT INTO public.products(name,base_price,tax_rate) VALUES('Checkout test dish',7.50,0) RETURNING id")
+  await pool.query('INSERT INTO public.product_ingredients(product_id,ingredient_id,quantity_used) VALUES($1,$2,1)', [busyDish, busyStock])
+  const stationOrders = await Promise.all(Array.from({ length: stationCount }, async (_, index) => {
+    const waiter = await scalar(pool, 'INSERT INTO public.users(name,username,role_id) VALUES($1,$2,3) RETURNING id',
+      [`Checkout station ${index + 1}`, `verify_station_${index + 1}`])
+    const active = await scalar(pool, 'SELECT public.save_order($1,$2)', [waiter, {
+      order_type: 'takeaway', items: [{ product_id: busyDish, quantity: 1 }],
+    }])
+    return { waiter, ...active }
+  }))
+  const started = performance.now()
+  const checkouts = await Promise.all(stationOrders.map(async ({ waiter, id, total }) => {
+    const payment = [{ method: 'cash', amount: total, cash_tendered: total }]
+    const settle = () => scalar(pool, 'SELECT public.settle_order($1,$2,$3)', [waiter, id, JSON.stringify(payment)])
+    const attempts = await Promise.allSettled([settle(), settle()])
+    assert.equal(attempts.filter(attempt => attempt.status === 'fulfilled').length, 1)
+    const rejected = attempts.find(attempt => attempt.status === 'rejected')
+    assert.match(rejected.reason.message, /already closed|already settled/i)
+    const receipt = await scalar(pool, `SELECT jsonb_build_object('status',o.status,'paid',sum(p.amount),'payments',count(p.id))
+      FROM public.orders o JOIN public.payments p ON p.order_id=o.id AND p.status='completed' WHERE o.id=$1 GROUP BY o.id`, [id])
+    assert.deepEqual(receipt, { status: 'paid', paid: total, payments: 1 })
+    return receipt
+  }))
+  assert.equal(checkouts.length, stationCount)
+  assert.equal(Number(await scalar(pool, 'SELECT quantity_available FROM public.ingredients WHERE id=$1', [busyStock])), 0)
+  assert.equal(await scalar(pool, "SELECT count(*)::int FROM public.stock_transactions WHERE ingredient_id=$1 AND type='deduction'", [busyStock]), stationCount)
+  console.log(`${stationCount} checkout stations completed ${stationCount * 2} concurrent payment attempts in ${Math.round(performance.now() - started)} ms with exactly one payment per check.`)
   console.log('Native PostgreSQL verified shared stock, checkout races, concurrent seating, split-check transfers and duplicate QR confirmation.')
 } finally { await pool.end() }
